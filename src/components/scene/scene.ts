@@ -148,8 +148,10 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
    }catch(error){finish(controller.signal.aborted?'cancelled':phaseStatus(error));throw error;}
   };
   hooks.onStage?.('waking');
-  const houseIndices=loadHouseLod(controller.signal);void houseIndices.catch(()=>{});
   const models=Promise.all([fetchModel('/models/architecture.glb',0),fetchModel('/models/bamboo.glb',1),fetchModel('/models/understory.glb',2),fetchModel('/models/background-foliage.glb',3),fetchModel('/models/porch-bamboo.glb',4),fetchModel('/models/dry-fuel.glb',5)]);
+  const houseIndices=loadHouseLod(controller.signal).catch(error=>{
+   if(!controller.signal.aborted)console.warn('Distant house geometry unavailable; using the original exterior.',error);
+  });
   // Begin downloads before generating terrain and textures on the main thread.
   // Attach a rejection handler while construction yields to avoid an unhandled rejection.
   void models.catch(()=>{});
@@ -207,9 +209,14 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
   const vegetationVisibility=createVegetationVisibility(scene);
   excludeUnreachablePointLights(scene);
   const instanceWind=createInstanceWind(scene,renderer.capabilities.maxAttributes);cleanWind=()=>instanceWind.dispose();
-  const indices=await houseIndices;controller.signal.throwIfAborted();
-  const houseDetail=createHouseLod(house,indices);scene.add(houseDetail.root);
+  const houseDetail=createHouseLod(house);scene.add(houseDetail.root);
   const shadowUpdates=createDirectionalShadowUpdates(environment.sun);cleanShadows=()=>shadowUpdates.dispose();
+  const invalidateHouseRendering=()=>{shadowUpdates.invalidate();environment.invalidateLampShadows();idleRendering.invalidate();};
+  void houseIndices.then(indices=>{
+   if(disposed||!indices)return;
+   houseDetail.applyIndices(indices);
+   if(houseDetail.distant)invalidateHouseRendering();
+  });
   let directionalShadowRequests=0;
   const interiorContact=createInteriorContact(renderer,scene,camera,house,mobile);cleanContact=()=>interiorContact.dispose();
   finishConstruction();
@@ -255,7 +262,7 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
   const updateHouseDetail=(interior:boolean)=>{
    if(!houseDetail.update(camera,renderSettings.houseDetail!=='full'&&!interior,renderSettings.houseDetail==='lean'))return;
    environment.setInteriorDetailsHidden(houseDetail.distant);
-   shadowUpdates.invalidate();environment.invalidateLampShadows();idleRendering.invalidate();
+   invalidateHouseRendering();
   };
   // Every main-scene draw, including indoor prewarming, shares the policy.
   const renderScene=(interior:boolean,delta=0)=>{

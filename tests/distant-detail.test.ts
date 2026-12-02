@@ -64,9 +64,16 @@ await test('real house LOD retains weather attributes, omits only distant furnis
  const weather=createWeather(scene,house,camera,true,state.uniforms);
  const nearMeshes:T.Mesh[]=[];house.traverse(object=>{if(object instanceof T.Mesh)nearMeshes.push(object);});
  const originals=nearMeshes.map(mesh=>({mesh,geometry:mesh.geometry,material:mesh.material}));
- const detail=createHouseLod(house,await decodeHouseLod(houseBytes));scene.add(detail.root);
+ const detail=createHouseLod(house);scene.add(detail.root);
  try {
   const far=detail.root.levels[1].object;
+  const originalTriangles=triangles(detail.root);
+  camera.position.fromArray(BREEZE_VIEW.p);detail.update(camera,true);
+  const pendingTriangles=triangles(detail.root);
+  assert.ok(pendingTriangles<originalTriangles-400000,'distant furnishings can be culled without downloaded indices');
+  detail.applyIndices(await decodeHouseLod(houseBytes));
+  assert.equal(detail.root.levels[detail.root.getCurrentLevel()].object,far);
+  assert.ok(triangles(detail.root)<pendingTriangles-100000,'late indices simplify the already visible exterior');
   let reduced=0;
   for(const {mesh,geometry,material} of originals){
    const copy=far.getObjectByName(mesh.name) as T.Mesh;
@@ -93,20 +100,23 @@ await test('real house LOD retains weather attributes, omits only distant furnis
    for(const {mesh,geometry,material} of originals){assert.equal(mesh.geometry,geometry);assert.equal(mesh.material,material);}
    detail.update(camera,false);assert.equal(triangles(detail.root),full);
   }
-  context.diagnostic(JSON.stringify({house:records.slice(0,2),changedMeshes:reduced,compressedBytes:houseBytes.length,note:'CPU geometry counts after real weather setup, not FPS'}));
+  context.diagnostic(JSON.stringify({house:records.slice(0,2),pendingTriangles,changedMeshes:reduced,compressedBytes:houseBytes.length,note:'CPU geometry counts after real weather setup, not FPS'}));
  } finally {weather.dispose();dispose(scene,house);texture.dispose();}
 });
 
 await test('house distance hysteresis, phone views, zoom and a disabled switch select one correct level',async()=>{
  const {group:house,texture}=await model('architecture');
- const detail=createHouseLod(house,await decodeHouseLod(houseBytes)),camera=new T.PerspectiveCamera(60,1,.1,750);
+ const detail=createHouseLod(house),camera=new T.PerspectiveCamera(60,1,.1,750);
+ detail.applyIndices(await decodeHouseLod(houseBytes));
  try {
   const move=(z:number)=>{camera.position.set(0,0,z);return detail.update(camera,true);};
-  move(23.9);assert.equal(detail.distant,false);
-  assert.equal(move(24.1),true);assert.equal(detail.distant,true);
-  for(const z of [24,23.9,24.05,23,19.3]){assert.equal(move(z),false);assert.equal(detail.distant,true);}
-  assert.equal(move(19.1),true);assert.equal(detail.distant,false);
-  move(23.9);assert.equal(detail.distant,false);
+  move(22.9);assert.equal(detail.distant,false);
+  assert.equal(move(23.1),true);assert.equal(detail.distant,true);
+  for(const z of [23,22.9,23.05,22,18.5]){assert.equal(move(z),false);assert.equal(detail.distant,true);}
+  assert.equal(move(18.3),true);assert.equal(detail.distant,false);
+  move(22.9);assert.equal(detail.distant,false);
+  positionPath.getPoint(0,camera.position);camera.position.y=groundHeight(camera.position.x,camera.position.z)+1.70;
+  camera.fov=54;detail.update(camera,true);assert.equal(detail.distant,true,'the opening desktop walk uses balanced exterior geometry');
   for(const fov of [64,72]){
    camera.fov=fov;camera.position.fromArray(BREEZE_VIEW.p);detail.update(camera,true);assert.equal(detail.distant,true);
    camera.fov=35;detail.update(camera,true);assert.equal(detail.distant,false,'zoom brings back detail');
@@ -123,30 +133,39 @@ await test('house distance hysteresis, phone views, zoom and a disabled switch s
  } finally {dispose(detail.root);texture.dispose();}
 });
 
-await test('missing or invalid optional indices fall back to full detail; cancellation remains cancellation',async context=>{
+await test('missing or invalid indices leave the original exterior usable at a distance and the complete house available up close',async context=>{
  const request=context.mock.method(globalThis,'fetch',async()=>new Response('',{status:404}));
- context.mock.method(console,'warn',()=>{});
  const controller=new AbortController();
- const indices=await loadHouseLod(controller.signal);assert.equal(indices.size,0);
- const house=new T.Group(),detail=createHouseLod(house,indices),camera=new T.PerspectiveCamera();
- camera.position.z=100;detail.update(camera,true);assert.equal(detail.distant,false);assert.equal(house.visible,true);
+ const house=new T.Group(),wall=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());
+ wall.name='Architecture__Wall';house.add(wall);
+ const detail=createHouseLod(house),camera=new T.PerspectiveCamera();
+ await assert.rejects(()=>loadHouseLod(controller.signal),/HOUSE_LOD_HTTP_404/);
+ camera.position.z=100;detail.update(camera,true);assert.equal(detail.distant,true);
+ const far=detail.root.levels[detail.root.getCurrentLevel()].object;
+ assert.equal((far.getObjectByName(wall.name) as T.Mesh).geometry,wall.geometry);
  request.mock.mockImplementation(async()=>new Response(new Uint8Array(30)));
- assert.equal((await loadHouseLod(controller.signal)).size,0);
+ await assert.rejects(()=>loadHouseLod(controller.signal),/HOUSE_LOD_ASSET_MISMATCH/);
+ camera.position.z=2;detail.update(camera,true);assert.equal(detail.distant,false);assert.equal(house.visible,true);
  await assert.rejects(()=>decodeHouseLod(houseBytes.subarray(0,-1)),/HOUSE_LOD_ASSET_MISMATCH/);
  controller.abort();await assert.rejects(()=>loadHouseLod(controller.signal),{name:'AbortError'});
+ dispose(detail.root);
 });
 
-await test('an optional LOD download cannot hold startup indefinitely and abort cancels its request',async context=>{
- context.mock.timers.enable({apis:['setTimeout']});context.mock.method(console,'warn',()=>{});
- let requestSignal:AbortSignal|undefined;
- context.mock.method(globalThis,'fetch',(_url:unknown,options?:RequestInit)=>new Promise<Response>((_resolve,reject)=>{
-  requestSignal=options?.signal??undefined;
-  requestSignal?.addEventListener('abort',()=>reject(requestSignal!.reason),{once:true});
- }));
- const timeout=loadHouseLod(new AbortController().signal);
- context.mock.timers.tick(5000);assert.equal((await timeout).size,0);assert.equal(requestSignal?.aborted,true);
- const controller=new AbortController(),aborted=loadHouseLod(controller.signal);
- controller.abort();await assert.rejects(()=>aborted,{name:'AbortError'});assert.equal(requestSignal?.aborted,true);
+await test('a slow LOD download can finish after five seconds and scene disposal still cancels an in-flight request',async context=>{
+ context.mock.timers.enable({apis:['setTimeout']});
+ let response=Promise.withResolvers<Response>();
+ context.mock.method(globalThis,'fetch',(_url:unknown,options:RequestInit)=>{
+  const signal=options.signal!,pending=response;
+  signal.addEventListener('abort',()=>pending.reject(signal.reason),{once:true});
+  return pending.promise;
+ });
+ const controller=new AbortController(),slow=loadHouseLod(controller.signal);
+ context.mock.timers.tick(15000);
+ response.resolve(new Response(new Uint8Array(houseBytes)));
+ assert.ok((await slow).size>0);
+ response=Promise.withResolvers<Response>();
+ const next=new AbortController(),aborted=loadHouseLod(next.signal);
+ next.abort();await assert.rejects(aborted,{name:'AbortError'});
 });
 
 await test('lake-facing density adds layered clumps without changing existing culms, branch bindings or camera clearance',context=>{
