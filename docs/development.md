@@ -27,6 +27,8 @@ GLB 已内嵌贴图与缓冲数据。声音在用户主动操作后播放，并�
 
 ## 资源更新
 
+可编辑的 Blender 源文件由 Git LFS 管理。在新克隆的仓库里编辑模型前，先安装 Git LFS，再运行 `git lfs install --local` 和 `git lfs pull --include="blender/*.blend"`。网页构建直接使用 `public/` 中的导出资源。
+
 资源来自同级建模项目 `../blender-two/`；只有同步资源需要该目录，日常代码开发不依赖它。修改 `.blend` 后需先导出网页资源。
 
 | 更新内容 | 处理方式 |

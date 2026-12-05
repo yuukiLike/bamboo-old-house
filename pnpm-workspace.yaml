@@ -3,6 +3,6 @@ allowBuilds:
   esbuild: false
   fsevents: false
   workerd: false
-minimumReleaseAgeExclude:
-  - miniflare@5.20260915.0-alpha
-  - wrangler@4.132.0
+# Satori pins 0.7.3; keep its decompressor on the patched 0.7 line.
+overrides:
+  'satori@0.33.5>fflate': 0.7.5
