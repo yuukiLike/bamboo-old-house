@@ -121,6 +121,7 @@ export const ja = {
     "unsupported": "この端末では静止画で表示しています。",
     "load": "風景を読み込めませんでした。文章は引き続き読めます。"
   },
+  "houseGallery": "古民家の細部",
   "places": {
     "upstairs": "2階の広間",
     "store": "物置",

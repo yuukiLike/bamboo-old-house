@@ -15,7 +15,7 @@ import { bambooPerformanceAdapter } from '../performance/bamboo-adapter';
 import { DEFAULT_WEATHER, WEATHER_PRESETS, type WeatherSettings } from './scene/weather-state';
 import { DEFAULT_RENDER_SETTINGS, FULL_RENDER_SETTINGS, PERFORMANCE_RENDER_SETTINGS, defaultRenderSettings, MOBILE_SCENE_QUERY, type RenderSettings } from './scene/render-settings';
 import type { SceneHandle, SceneStage } from './scene/scene';
-import { ROOM_VIEWS, OUTDOOR_VIEWS, PLACE_VIEWS, type PlaceId, type TimeOfDay, type ViewMode } from './scene/config';
+import { ROOM_VIEWS, OUTDOOR_VIEWS, PLACE_VIEWS, resolvePlace, type PlaceId, type TimeOfDay, type ViewMode } from './scene/config';
 
 import { useLanguage } from './use-language';
 import { HTML_LANG, LOCALES, LOCALE_NAMES, localePath, type Locale } from '@/content/locale';
@@ -164,6 +164,14 @@ export default function Experience({ initialLocale }: { initialLocale: Locale })
      const scene=await createScene(mount.current,{onStage:showStage,onPanorama:(value)=>{if(!disposed){requestedPlace.current={...requestedPlace.current,panorama:value};setPanorama(value);if(!value)panoramaButton.current?.focus({preventScroll:true});}},onGust:(strength)=>{if(!disposed&&!failed)soundscape.current?.setGust(strength);},onRunoff:(flow)=>{if(disposed||failed)return;roofRunoff.current=flow;soundscape.current?.setRoofRunoff(flow);},onBearing:(value)=>{if(!disposed&&bearingLabel.current){const label=`${String(value).padStart(3,'0')}°`;if(bearingLabel.current.textContent!==label)bearingLabel.current.textContent=label;}},onFailure:()=>{if(!disposed){failed=true;clearTimeout(stageTimer);exitImmersive();finishStage?.('error',{reason:'webgl-context-lost'});finishStartup('error',{reason:'webgl-context-lost'});engine.current=null;finishSceneFeedback();resetRoof();soundRequest.current++;weatherRequest.current++;void soundscape.current?.setEnabled(false);setSoundEnabled(false);setSoundBusy(false);setWeatherBusy(false);setSettingsPanel(null);setReady(false);setError(true);setPanorama(false);setStaticMode(true);setFailure('stopped');}}},controller.signal);
      finishStage(disposed?'cancelled':failed?'error':'success');
      if(disposed||failed){finishStartup(disposed?'cancelled':'error');scene.dispose();return;}
+     const destination=resolvePlace(new URLSearchParams(location.search).get('place'));
+     if(destination){
+       const next={view:'free' as const,place:destination};
+       requestedPlace.current={...next,panorama:true};
+       committedPlace.current=next;
+       setRenderSettings(current=>({...current,freeMode:true}));
+       setSelectedDestination(next);setView(next.view);setPlace(next.place);setPanorama(true);setTimeOfDay('day');
+     }
      engine.current=scene;setReady(true);
      finishStartup('success',{boundary:'ready-state-requested'});
    } catch(e){ finishStage?.(disposed?'cancelled':phaseStatus(e));finishStartup(disposed?'cancelled':phaseStatus(e));if(!disposed&&!failed){console.error('Scene failed:',e);finishSceneFeedback();setError(true);setStaticMode(true);setFailure(e instanceof Error && e.message==='WEBGL_UNAVAILABLE'?'unsupported':'load');} }
@@ -295,7 +303,7 @@ export default function Experience({ initialLocale }: { initialLocale: Locale })
    if(next==='free'&&!renderSettings.freeMode)return;
    changePlace({view:next,place:next==='yard'?'yard-edge':next==='free'?requestedPlace.current.place:'courtyard',panorama:next==='free'},afterCommit,environment);
  };
- const placeArea=!inside?t.ui.outside:place==='hall'||place==='kitchen'?t.ui.downstairs:t.ui.upstairs;
+ const placeArea=!inside?t.ui.outside:['hall','kitchen'].includes(place)?t.ui.downstairs:t.ui.upstairs;
  const choosePlace=(next:PlaceId)=>{if(renderSettings.freeMode)changePlace({view:'free',place:next,panorama:true});};
  const chooseRenderSettings=(next:RenderSettings)=>{
    setRenderSettings(next);
@@ -333,10 +341,12 @@ export default function Experience({ initialLocale }: { initialLocale: Locale })
   </output>
   <header className="site-header">
    <a className="wordmark" href="#bamboo" onClick={(e)=>{e.preventDefault();chooseView('walk',returnHome);}} aria-label={t.ui.home}><span className="wordmark-icon" aria-hidden="true" /><span>{t.brand}</span></a>
-   <nav className="language-switch" aria-label={t.ui.language}>{LOCALES.map(next=><a key={next} href={localePath(next)} hrefLang={HTML_LANG[next]} lang={HTML_LANG[next]} aria-label={LOCALE_NAMES[next]} title={LOCALE_NAMES[next]} aria-current={locale===next?'page':undefined} onClick={event=>{
+   <div className="header-links"><nav className="language-switch" aria-label={t.ui.language}>{LOCALES.map(next=><a key={next} href={localePath(next)} hrefLang={HTML_LANG[next]} lang={HTML_LANG[next]} aria-label={LOCALE_NAMES[next]} title={LOCALE_NAMES[next]} aria-current={locale===next?'page':undefined} onClick={event=>{
     if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
     event.preventDefault();changeLanguage(next);
    }}>{next==='zh'?'CN':next.toUpperCase()}</a>)}</nav>
+    <a className="house-gallery-link" href={`/kuwan/index.html?lang=${locale}`}>{t.houseGallery}</a>
+   </div>
    <div className="header-aside">
    <ToggleGroup className="day-switch" value={[timeOfDay]} onValueChange={(values)=>{if(values[0]==='dawn'||values[0]==='day'||values[0]==='dusk'||values[0]==='night')chooseTime(values[0]);}} aria-label={t.ui.time} disabled={!ready||staticMode}>
     <ToggleGroupItem value="dawn" aria-label={t.ui.dawn}><Sunrise size={15} strokeWidth={1.5}/><span>{t.ui.dawn}</span></ToggleGroupItem>

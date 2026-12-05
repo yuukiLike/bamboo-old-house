@@ -8,6 +8,7 @@
 
 | 资源 | 位置 | 用途 |
 | --- | --- | --- |
+| Blender 可编辑场景 | [竹林老屋 · 库湾与旧窗](../blender/竹林老屋-库湾与旧窗.blend) · [Cycles 渲染预览](../blender/previews/) | 动态淡水库湾、泥岸和老屋内景。文件内的文本「先读 · 库湾的十个现象」说明各机位与水面表现，`lake_surface.py` 可供木船读取当前帧的水面高度、法线与水深 |
 | 庭院建筑 | [`architecture.glb`](../public/models/architecture.glb) | 建筑主体、室内外建筑结构与陈设 |
 | 竹林 | [`bamboo.glb`](../public/models/bamboo.glb) | 四组竹竿与竹叶模型 |
 | 廊下竹枝 | [`porch-bamboo.glb`](../public/models/porch-bamboo.glb) | 木廊附近垂落、随风摆动的竹枝与竹叶 |
@@ -31,6 +32,7 @@ GLB 已内嵌贴图与缓冲数据。声音在用户主动操作后播放，并�
 | 更新内容 | 处理方式 |
 | --- | --- |
 | 模型、贴图或录音 | 导出到 `../blender-two/website/public/` 后执行 `pnpm sync` |
+| 老屋细部与水库远景 | 在仓库根目录运行 `blender -b "blender/竹林老屋-库湾与旧窗.blend" --python-exit-code 1 -P scripts/export-kuwan.py` 生成 `public/models/house-landscape.glb`。网页保留竹坡、窗景和屋内陈设。水面沿原岸线裁切，对岸树群和山脊烘焙为一张带透明背景的远景图。`public/kuwan/` 展示三张老屋细部照片 |
 | 竹子模型 | 同步后执行 `node scripts/generate-bamboo-lod.mjs`，将 `bamboo.glb` 与生成的 `bamboo-lod.json` 一起提交 |
 | 建筑模型 | 同步后执行 `node --experimental-strip-types scripts/generate-house-lod.mjs`，将 `architecture.glb` 与生成的 `architecture-lod.bin`、`house-lod.json` 一起提交 |
 | 模型增删改名、地形、布局、相机、灯光或天气效果 | 同时合并原项目 `website/components/scene/` 到本项目 `src/components/scene/` 的对应代码 |

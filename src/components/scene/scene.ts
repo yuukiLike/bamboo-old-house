@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { finishHouseDetailMaterial } from './house-detail-material';
+import { setReservoirBackdropMaterial } from './water';
 import { addEnvironment } from './environment';
 import { addUnderstoryAssets, addBackgroundFoliage } from './understory';
 import { addBamboo, addPorchBamboo } from './bamboo';
@@ -114,7 +116,7 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
  try{
   const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   // The house alone embeds 116 images. Avoid parallel ImageBitmap decoding
-  // on mobile WebKit; share one image queue across all six model parsers.
+  // on mobile WebKit; share one image queue across the model parsers.
   if(mobile){
    let decoded=Promise.resolve();
    loader.register(parser=>{
@@ -148,7 +150,7 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
    }catch(error){finish(controller.signal.aborted?'cancelled':phaseStatus(error));throw error;}
   };
   hooks.onStage?.('waking');
-  const models=Promise.all([fetchModel('/models/architecture.glb',0),fetchModel('/models/bamboo.glb',1),fetchModel('/models/understory.glb',2),fetchModel('/models/background-foliage.glb',3),fetchModel('/models/porch-bamboo.glb',4),fetchModel('/models/dry-fuel.glb',5)]);
+  const models=Promise.all([fetchModel('/models/architecture.glb',0),fetchModel('/models/bamboo.glb',1),fetchModel('/models/understory.glb',2),fetchModel('/models/background-foliage.glb',3),fetchModel('/models/porch-bamboo.glb',4),fetchModel('/models/dry-fuel.glb',5),fetchModel('/models/house-landscape.glb',6)]);
   const houseIndices=loadHouseLod(controller.signal).catch(error=>{
    if(!controller.signal.aborted)console.warn('Distant house geometry unavailable; using the original exterior.',error);
   });
@@ -158,7 +160,25 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
   const yieldConstruction=async()=>{await new Promise<void>(resolve=>setTimeout(resolve,0));if(disposed)throw new Error('SCENE_DISPOSED');};
   await yieldConstruction();
   const environment=measurePhase('scene.environment-build',()=>addEnvironment(scene,renderer,mobile,time,night,dawn,dusk,weather),{mobile});cleanEnvironment=environment.dispose;
-  const [house,bamboo,understory,foliage,porchBamboo,fuel]=await models;
+  const [house,bamboo,understory,foliage,porchBamboo,fuel,landscape]=await models;
+  const kitchenDetails=new T.Group();
+  kitchenDetails.add(...landscape.children.filter(mesh=>mesh.name.startsWith('OldKitchen')));
+  kitchenDetails.traverse(mesh=>{
+   if(!(mesh instanceof T.Mesh))return;
+   mesh.castShadow=true;mesh.receiveShadow=true;
+   finishHouseDetailMaterial(mesh.material);
+   shadeWindowRecesses(mesh.material,night,dawn,dusk,weather);
+  });
+  for(const mesh of landscape.children){
+   if(!(mesh instanceof T.Mesh))continue;
+   if(mesh.name==='Reservoir_water'||mesh.name==='Reservoir_skyline'){
+    setReservoirBackdropMaterial(mesh,weather,dawn,dusk);
+   }else{
+    mesh.receiveShadow=true;
+    mesh.castShadow=!mesh.name.includes('Litter');
+   }
+  }
+  scene.add(landscape);
   measurePhase('scene.house-surfaces',()=>stabilizeHouseSurfaces(house));
   hooks.onStage?.('bamboo');
   await yieldConstruction();
@@ -209,7 +229,7 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
   const vegetationVisibility=createVegetationVisibility(scene);
   excludeUnreachablePointLights(scene);
   const instanceWind=createInstanceWind(scene,renderer.capabilities.maxAttributes);cleanWind=()=>instanceWind.dispose();
-  const houseDetail=createHouseLod(house);scene.add(houseDetail.root);
+  const houseDetail=createHouseLod(house);scene.add(houseDetail.root);house.add(kitchenDetails);
   const shadowUpdates=createDirectionalShadowUpdates(environment.sun);cleanShadows=()=>shadowUpdates.dispose();
   const invalidateHouseRendering=()=>{shadowUpdates.invalidate();environment.invalidateLampShadows();idleRendering.invalidate();};
   void houseIndices.then(indices=>{
@@ -315,7 +335,9 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
    }else if(viewMode==='porch'){
     basePos.set(...PORCH_VIEW.p as [number,number,number]);baseTarget.set(...PORCH_VIEW.t as [number,number,number]);fov=innerWidth/innerHeight<1?78:PORCH_VIEW.fov;
    }else if(viewMode==='free'||viewMode==='yard'){
-    const view=PLACE_VIEWS[viewMode==='yard'?'yard-edge':place];basePos.fromArray(view.p);baseTarget.fromArray(view.t);fov=innerWidth/innerHeight<1?80:view.fov;
+    const destination=viewMode==='yard'?'yard-edge':place;
+    const view=PLACE_VIEWS[destination];basePos.fromArray(view.p);baseTarget.fromArray(view.t);
+    fov=innerWidth/innerHeight<1?80:view.fov;
    }else {
     const p=cameraProgress(effectiveProgress);positionPath.getPoint(p,basePos);targetPath.getPoint(p,baseTarget);
     if(innerWidth/innerHeight<1){

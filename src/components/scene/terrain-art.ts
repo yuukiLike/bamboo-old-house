@@ -600,12 +600,20 @@ const GROUND_SURFACE = `
   taOldConcrete(taP,taCourtTraffic,taMargin,taCourtHumidity,taCement,taCementRelief,taCementRoughness);
   vec3 taBase=mix(taEarth,taCement,taYard);
   float taSoilRelief=taMicro.r*.0038+taMeso.r*.0054+taDuff*.004+taMossMask*.003+taLitterRelief;
-  float taRelief=mix(taSoilRelief,taCementRelief,taYard);
+  float taBank=max(smoothstep(25.,34.,taP.x)*smoothstep(12.,24.,taP.y),smoothstep(48.,59.,taP.y));
+  float taWet=taBank*(1.-smoothstep(-1.62,-1.09,taWorld.y+(taBroad-.5)*.29));
+  vec3 taSilt=mix(vec3(.042,.030,.019),vec3(.145,.098,.052),taMicro.r*.58+taBroad*.42);
+  taBase=mix(taBase,taSilt,taWet);
+  float taRelief=mix(taSoilRelief,taCementRelief,taYard)*(1.-taWet*.55);
   // Keep the same humus and leaf pigment through the visible distant banks;
   // the former short cutoff exposed a flat pale base halfway up the forest.
   float taRegion=(1.-smoothstep(60.,85.,abs(taP.x)))*(1.-smoothstep(80.,105.,abs(taP.y-6.)));
   diffuseColor.rgb=mix(diffuseColor.rgb,taBase,taRegion);
   roughnessFactor=mix(roughnessFactor,mix(.97-taDamp*.045,taCementRoughness,taYard),taRegion);
+  // Only exposed wet mud has an air–water sheen. Submerged silt remains
+  // diffuse below the lake's reflective surface, including at the bed seam.
+  float taExposed=taWet*smoothstep(-1.70,-1.60,taWorld.y);
+  roughnessFactor=mix(roughnessFactor,.28+.12*taMicro.r,taExposed);
 `;
 
 const PATH_CONCRETE = `

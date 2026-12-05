@@ -171,7 +171,7 @@ export function addDayCycle(scene: T.Scene, renderer: T.WebGLRenderer, sky: Sky,
   const daySky = new T.Color(0xb4d0ed), nightSky = new T.Color(0x57789f);
   const dayGround = new T.Color(0x715946), nightGround = new T.Color(0x172825);
   const daySun = new T.Color(SUN_PRESETS.day.color), moon = new T.Color(SUN_PRESETS.night.color);
-  const dayFog = new T.Color(0x8ba998), nightFog = new T.Color(0x162c49);
+  const dayFog = new T.Color(0xa8b9bf), nightFog = new T.Color(0x162c49);
   const dayPosition = new T.Vector3(...SUN_PRESETS.day.position), moonPosition = new T.Vector3(...SUN_PRESETS.night.position);
   const dawnPosition = new T.Vector3(...SUN_PRESETS.dawn.position), duskPosition = new T.Vector3(...SUN_PRESETS.dusk.position);
   const dawnSky = new T.Color(0xb5cce1), duskSky = new T.Color(0xdcd4cb);
@@ -236,7 +236,7 @@ export function addDayCycle(scene: T.Scene, renderer: T.WebGLRenderer, sky: Sky,
       sky.material.uniforms.rayleigh.value = blend(1.5,2.25,1.8,1.25);
       sky.material.uniforms.mieCoefficient.value = blend(.002,.0014,.0015,.002);
       if (scene.fog) blendColor(scene.fog.color,dayFog,dawnFog,duskFog,nightFog);
-      if (scene.fog instanceof T.FogExp2) scene.fog.density = blend(.0045,.0062,.0038,.010);
+      if (scene.fog instanceof T.FogExp2) scene.fog.density = blend(.00255,.0062,.0030,.010);
       // The cached environment map is daylight-white; reduce its evening
       // contribution instead of rebuilding PMREM during time changes.
       scene.environmentIntensity = blend(.026,.021,.018,.009);

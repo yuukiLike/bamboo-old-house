@@ -1,5 +1,5 @@
 import { Vector3, CatmullRomCurve3, MathUtils } from 'three';
-export const BUILD_ID = 'bamboo-2026-09-13-grove-and-controls';
+export const BUILD_ID = 'bamboo-2026-12-05-distant-reservoir';
 export type ViewMode = 'porch' | 'walk' | 'yard' | 'free' | 'moon' | 'breeze' | 'well-rain';
 export type TimeOfDay = 'dawn' | 'day' | 'dusk' | 'night';
 // Shared with the editable Blender environment export (metres, web Y up).
@@ -51,6 +51,12 @@ export const OUTDOOR_VIEWS = {
 } as const;
 export const PLACE_VIEWS = {...OUTDOOR_VIEWS,...ROOM_VIEWS};
 export type PlaceId = keyof typeof PLACE_VIEWS;
+// Shared links from the first gallery now land in their containing place.
+export function resolvePlace(value:string|null):PlaceId|undefined {
+ if(value==='lake-bank'||value==='mud-bank'||value==='shallows')return 'courtyard';
+ if(value==='old-stove'||value==='window-latch'||value==='roof-tiles')return 'kitchen';
+ return value && Object.hasOwn(PLACE_VIEWS,value) ? value as PlaceId : undefined;
+}
 export const FOREST_SLOPE_VIEW = {p:[-6.5,1.55,11.2],t:[-9,.1,17],fov:65};
 export const FUEL_PLACEMENTS = [
  {x:5.2,z:6.7,rotation:.13,scale:1.18},
@@ -82,7 +88,7 @@ export function followWalkProgress(current:number,target:number,elapsedSeconds:n
  return loop?MathUtils.euclideanModulo(result,1):result;
 }
 export function seeded(seed:number){return()=>{seed|=0; seed=seed+0x6D2B79F5|0; let n=Math.imul(seed^seed>>>15,1|seed); n=n+Math.imul(n^n>>>7,61|n)^n; return ((n^n>>>14)>>>0)/4294967296;};}
-export const SHORE={waterY:-1.65, rightX:38, frontZ:68, waterStartZ:18};
+const SHORE={rightX:38, frontZ:68};
 export function pathCenter(z:number){
  const forest=12.25+1.05*Math.sin((z+3)*.14)+.22*Math.sin(z*.49);
  const descending=15.5+6.3*MathUtils.smoothstep(-z,-6,10)+.20*Math.sin(z*.24);
@@ -294,6 +300,22 @@ export function porchBranchPlacements(trees=treePositions()){
   [11.9,2.8,25.2,1.16,-.75,.12,.15,9.0,22.8,9.5],
   [-9.8,5.7,22.0,1.25,.68,.16,-.18,-11.4,12.9,11.0],
   [6.0,8.9,20.8,1.34,-.1,.1,.4,7.1,16.1,15.8],
+  // The rear window looks through three depths of foliage at upstairs eye height.
+  [2.05,3.05,-16.8,.79,-.85,.14,-.27,2.7,-20.1,7.4],
+  [4.45,3.82,-17.7,.84,.46,-.19,.24,5.5,-20.2,8.0],
+  [4.85,2.90,-20.9,.72,-1.08,.07,-.15,4.3,-21.7,6.9],
+  [.45,4.55,-18.7,.95,.82,-.20,.18,1.4,-20.0,9.1],
+  [6.25,4.75,-23.2,1.03,-.59,.15,.21,7.0,-24.3,9.7],
+  // Lower branches drawn across the oblique view through the kitchen window.
+  [-4.6,.65,-12.3,.61,.70,.19,-.30,-8.7,-17.8,5.2],
+  [-5.65,1.22,-13.9,.74,-.68,.06,.27,-8.8,-17.6,5.7],
+  [-2.10,.96,-15.9,.67,-1.04,-.13,-.19,-2.7,-20.5,5.3],
+  [-7.50,1.59,-14.7,.78,.86,-.10,.35,-10.6,-15.3,6.3],
+  // Along the west slope the lowest leaves catch light between mature culms.
+  [-17.4,2.75,10.8,.94,-.89,-.14,.22,-18.8,11.1,7.4],
+  [-21.8,3.75,8.85,1.00,.63,.09,-.36,-22.4,8.2,8.9],
+  [-20.4,3.15,16.45,.91,-.34,.12,.33,-22.1,17.2,7.6],
+  [-25.4,5.12,5.4,.98,.93,-.18,-.22,-26.0,6.3,10.5],
  ];
  return specs.map(([x,y,z,s,r,rx,rz,tx,tz,height])=>{
   let tree=0,distance=Infinity;

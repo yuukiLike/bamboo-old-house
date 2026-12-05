@@ -121,6 +121,7 @@ export const en = {
     "unsupported": "This device is using a still view.",
     "load": "The scene could not load. You can still read along."
   },
+  "houseGallery": "House details",
   "places": {
     "upstairs": "Upstairs hall",
     "store": "Storeroom",

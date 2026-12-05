@@ -6,7 +6,7 @@ import test from 'node:test';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { BREEZE_VIEW, MOON_VIEW, PLACE_VIEWS, PORCH_VIEW, WELL_RAIN_VIEW, positionPath, targetPath, treePositions, groundHeight, pathClearance, porchBranchPlacements } from '../src/components/scene/config.ts';
+import { BREEZE_VIEW, MOON_VIEW, PLACE_VIEWS, PORCH_VIEW, WELL_RAIN_VIEW, positionPath, targetPath, treePositions, groundHeight, pathClearance, porchBranchPlacements, resolvePlace } from '../src/components/scene/config.ts';
 
 const modules=new Map<string,string>();
 function moduleUrl(source:URL):string {
@@ -25,6 +25,30 @@ const {createWeather}:typeof import('../src/components/scene/weather')=await loa
 const {createWeatherState}:typeof import('../src/components/scene/weather-state')=await load('weather-state');
 const {stabilizeHouseSurfaces}:typeof import('../src/components/scene/house-surfaces')=await load('house-surfaces');
 const houseBytes=readFileSync(new URL('../public/models/architecture-lod.bin',import.meta.url));
+
+await test('retired detail links open their containing scene without adding panorama choices',()=>{
+ const formerPlaces={'old-stove':'kitchen','window-latch':'kitchen','roof-tiles':'kitchen','lake-bank':'courtyard','mud-bank':'courtyard',shallows:'courtyard'};
+ for(const [former,current] of Object.entries(formerPlaces)){
+  assert.equal(Object.hasOwn(PLACE_VIEWS,former),false);
+  assert.equal(resolvePlace(former),current);
+ }
+ for(const place of Object.keys(PLACE_VIEWS))assert.equal(resolvePlace(place),place);
+ assert.equal(resolvePlace('unknown'),undefined);
+});
+
+await test('the published reservoir has only a shoreline silhouette and a static water surface',()=>{
+ const bytes=readFileSync(new URL('../public/models/house-landscape.glb',import.meta.url));
+ const gltf=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12))) as {
+  meshes:{name:string;primitives:{indices:number}[]}[];accessors:{count:number}[];images:{name:string}[];
+ };
+ const landscape=gltf.meshes.filter(mesh=>!mesh.name.startsWith('Grove_')&&!mesh.name.startsWith('OldKitchen'));
+ assert.deepEqual(landscape.map(mesh=>mesh.name).sort(),['Reservoir_skyline','Reservoir_water']);
+ const parts=landscape.flatMap(mesh=>mesh.primitives);
+ assert.equal(parts.length,2);
+ const triangles=parts.reduce((count,part)=>count+gltf.accessors[part.indices].count/3,0);
+ assert.ok(triangles<2000,'the distant lake should not ship the close-up shore or wave grid');
+ assert.deepEqual(gltf.images.map(image=>image.name),['reservoir-skyline']);
+});
 
 async function model(name:string){
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),texture=new T.Texture();
@@ -121,9 +145,9 @@ await test('house distance hysteresis, phone views, zoom and a disabled switch s
    camera.fov=fov;camera.position.fromArray(BREEZE_VIEW.p);detail.update(camera,true);assert.equal(detail.distant,true);
    camera.fov=35;detail.update(camera,true);assert.equal(detail.distant,false,'zoom brings back detail');
   }
-  for(const view of [PORCH_VIEW,WELL_RAIN_VIEW,...Object.values(PLACE_VIEWS)]){
+  for(const [id,view] of Object.entries({porch:PORCH_VIEW,well:WELL_RAIN_VIEW,...PLACE_VIEWS})){
    camera.position.fromArray(view.p);camera.fov=view.fov;detail.update(camera,true);
-   assert.equal(detail.distant,false,'all nearby and indoor eyes retain the original house');
+   assert.equal(detail.distant,false,`house detail at ${id}`);
   }
   camera.position.fromArray(MOON_VIEW.p);camera.fov=72;detail.update(camera,true);assert.equal(detail.distant,true);
   for(let i=0;i<30;i++){

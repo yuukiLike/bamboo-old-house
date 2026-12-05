@@ -33,7 +33,15 @@ export function addBamboo(scene:T.Scene,prototype:T.Group,time:{value:number},mo
   const source=prototype.getObjectByName(`Stalk_${variant}`) as T.Mesh;
   if(!source?.geometry)throw new Error('BAMBOO_ASSET_INVALID');
   const geometry=source.geometry.clone().applyMatrix4(source.matrixWorld);bases.set(`Stalk_${variant}`,geometry);
-  return fitCulmCurve(geometry);
+  const curve=fitCulmCurve(geometry),points=geometry.attributes.position;
+  // Extend the basal rings below the uphill and downhill faces. Keep every
+  // node and branch attachment above the foot at its authored height.
+  for(let i=0;i<points.count;i++){
+   const h=points.getY(i);
+   if(h<.19)points.setY(i,h-.16*(1.-T.MathUtils.smoothstep(h,.035,.19)));
+  }
+  geometry.computeBoundingSphere();
+  return curve;
  });
  const curveUniform={value:curves.flat().map(c=>new T.Vector3(...c))};
  const deform=(shader:T.WebGLProgramParametersWithUniforms,variant=0,leaf=false)=>{
@@ -76,8 +84,8 @@ export function addBamboo(scene:T.Scene,prototype:T.Group,time:{value:number},mo
    const original=Array.isArray(source.material)?source.material[0]:source.material;
    const material=(original as T.MeshStandardMaterial).clone();material.envMapIntensity=.65;material.userData.instanceWind={height:14};
    if(type==='Leaves'){material.side=T.DoubleSide;material.roughness=.83;}
-   material.onBeforeCompile=shader=>{deform(shader,variant,type==='Leaves');if(type==='Leaves')addLeafLight(shader,night);};
-   material.customProgramCacheKey=()=>`bamboo-weather-${type}-v3`;
+   material.onBeforeCompile=shader=>{deform(shader,variant,type==='Leaves');if(type==='Leaves')addLeafLight(shader,night);else addCulmPatina(shader);};
+   material.customProgramCacheKey=()=>`bamboo-weather-${type}-v4`;
    const mesh=new T.InstancedMesh(geometry,material,positions.length);mesh.name=`${type}_${variant}_lod${level}`;
    positions.forEach((p,i)=>{dummy.position.set(p.x,groundHeight(p.x,p.z),p.z);dummy.rotation.set(p.leanX,p.rotation,p.leanZ);dummy.scale.setScalar(p.s);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);c.setHSL(type==='Leaves'?.27:.23,type==='Leaves'?.15:.08,.72+(i%7)*.024);mesh.setColorAt(i,c);});
    mesh.castShadow=level===0;mesh.receiveShadow=true;
@@ -86,6 +94,29 @@ export function addBamboo(scene:T.Scene,prototype:T.Group,time:{value:number},mo
   }
  }
  return { count:trees.length };
+}
+
+function addCulmPatina(shader:T.WebGLProgramParametersWithUniforms){
+ shader.vertexShader=shader.vertexShader
+  .replace('#include <common>','#include <common>\nvarying vec3 culmP;')
+  .replace('#include <begin_vertex>',`#include <begin_vertex>
+   culmP=vec3(position.x+instanceMatrix[3].x,position.y,position.z+instanceMatrix[3].z);`);
+ shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
+  varying vec3 culmP;
+  float culmPatch(vec2 p){
+   vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+   vec4 a=dot(i,vec2(127.1,311.7))+vec4(0.,127.1,311.7,438.8);
+   a=fract(sin(a)*4375.85);
+   return mix(mix(a.x,a.y,f.x),mix(a.z,a.w,f.x),f.y);
+  }`).replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 p=vec2(culmP.x+culmP.z,culmP.y);
+   float age=culmPatch(p*vec2(22.,2.8))*.57+culmPatch(p*vec2(71.,11.3))*.43;
+   float bloom=smoothstep(.43,.79,age);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.151,.157,.108),bloom*.33);
+   diffuseColor.rgb*=.87+.22*age;
+   float basal=(1.-smoothstep(.06,.62,culmP.y))*(.40+.45*age);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.060,.061,.031),basal);
+  `);
 }
 
 function addLeafLight(shader:T.WebGLProgramParametersWithUniforms,night:{value:number}) {
@@ -213,7 +244,7 @@ export function addPorchBamboo(scene:T.Scene,prototype:T.Group,time:{value:numbe
   if(!source?.geometry)throw new Error('PORCH_BAMBOO_ASSET_INVALID');
   const material=(source.material as T.MeshStandardMaterial).clone();material.envMapIntensity=.55;material.userData.instanceWind={height:14,branch:true,curves};
   if(type==='Leaves'){material.side=T.DoubleSide;material.roughness=.73;}
-  material.onBeforeCompile=shader=>{deform(shader,type==='Leaves');if(type==='Leaves')addLeafLight(shader,night);};
+  material.onBeforeCompile=shader=>{deform(shader,type==='Leaves');if(type==='Leaves')addLeafLight(shader,night);else addCulmPatina(shader);};
   material.customProgramCacheKey=()=>`porch-weather-${type}-v3`;
   const geometry=source.geometry.clone().applyMatrix4(source.matrixWorld);if(type==='Leaves')addLeafHinges(geometry,20);setBindings(geometry,true);
   const mesh=new T.InstancedMesh(geometry,material,placements.length),dummy=new T.Object3D();

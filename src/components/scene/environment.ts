@@ -1,10 +1,9 @@
 import * as T from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { groundHeight, pathClearance, seeded, SHORE, TERRAIN_GRID } from './config';
+import { groundHeight, pathClearance, seeded, TERRAIN_GRID } from './config';
 import { addDayCycle } from './day-cycle';
 import type { WeatherUniforms } from './weather-state';
 import { addTerrainArt } from './terrain-art';
-import { addReservoirWater } from './water';
 import { createFootpathGeometry } from './footpath';
 
 const noise=`
@@ -27,7 +26,7 @@ export function addEnvironment(scene:T.Scene,renderer:T.WebGLRenderer,mobile:boo
  // output so addDayCycle can still replace the daylight color with moon/rain.
  sky.material.fragmentShader=sky.material.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.rgb = min( gl_FragColor.rgb, vec3( 60000.0 ) );\n#include <tonemapping_fragment>');
  const pmrem=new T.PMREMGenerator(renderer); const env=pmrem.fromScene(sky as unknown as T.Scene,.04,1,100000);scene.environment=env.texture;scene.environmentIntensity=.026;pmrem.dispose();
- scene.fog=new T.FogExp2(0x8ba998,.0045);
+ scene.fog=new T.FogExp2(0xa8b9bf,.00255);
  const ambient=new T.HemisphereLight(0xc6dbed,0x514733,.9);scene.add(ambient);
  const sun=new T.DirectionalLight(0xffedcc,4.2);sun.position.set(22,20,30);sun.target.position.set(-1,0,3);
  // Include the far bank in actual bamboo shadows; the earlier short frustum
@@ -47,13 +46,12 @@ export function addEnvironment(scene:T.Scene,renderer:T.WebGLRenderer,mobile:boo
   base*=.88+grain*.22; base=mix(base,vec3(.048,.085,.022)*(.72+broad*.55),smoothstep(.2,3.,vGround.y)*.85); diffuseColor.rgb=base;
   `);
  };
- const ground=new T.Mesh(terrain,mat);ground.name='Reservoir_bank_and_courtyard';ground.receiveShadow=true;scene.add(ground);
- const reservoirWater=addReservoirWater(scene,SHORE.waterY,time,night,sun,weather);
+ const ground=new T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>(terrain,mat);ground.name='Reservoir_bank_and_courtyard';ground.receiveShadow=true;scene.add(ground);
  addFootpath(scene,terrain);
  addUnderstory(scene,mobile);
  const terrainArt=addTerrainArt(scene,mobile,groundHeight,pathClearance);
  const cycle=addDayCycle(scene,renderer,sky,sun,ambient,night,time,mobile,dawn,dusk,weather);
- return {sun,invalidateLampShadows:()=>cycle.invalidateLampShadows(),setInteriorDetailsHidden:(hidden:boolean)=>cycle.setInteriorDetailsHidden(hidden),update:()=>{cycle.update();reservoirWater.update();},dispose:()=>{terrainArt.dispose();env.dispose();}};
+ return {sun,invalidateLampShadows:()=>cycle.invalidateLampShadows(),setInteriorDetailsHidden:(hidden:boolean)=>cycle.setInteriorDetailsHidden(hidden),update:()=>cycle.update(),dispose:()=>{terrainArt.dispose();env.dispose();}};
 }
 export function addUnderstory(scene:T.Scene,mobile:boolean){
  const rand=seeded(207),dummy=new T.Object3D();

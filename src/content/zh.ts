@@ -119,6 +119,7 @@ export const zh = {
     "unsupported": "此设备使用静态观看模式。",
     "load": "竹林暂时没有载入，仍可继续阅读。"
   },
+  "houseGallery": "老屋细部",
   "places": {
     "upstairs": "二层厅堂",
     "store": "仓库",

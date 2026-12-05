@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg">
+<meta name="theme-color" content="#141817">
+<title>老屋细部 · 竹林老屋</title>
+<style>
+:root { color-scheme: dark; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; background: #141817; color: #f3efe5 }
+* { box-sizing: border-box }
+body { margin: 0 }
+main { max-width: 1520px; margin: auto; padding: 20px clamp(16px,4vw,64px) 16px }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; margin-bottom: 16px }
+h1 { margin: 0; font: 500 clamp(23px,3vw,36px)/1.25 "Songti SC",serif; letter-spacing: .06em }
+header a { color: #d8dfcb; text-underline-offset: 4px; font-size: 14px }
+header a { display: inline-block; padding: 8px 0; white-space: nowrap }
+a:focus-visible,button:focus-visible { outline: 2px solid #efdc9e; outline-offset: 2px }
+
+.stage { display: grid; place-items: center; background: #0b0e0d; height: clamp(260px,calc(100svh - 268px),950px); overflow: hidden }
+.stage img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain }
+.caption { margin: 12px 0; font-size: 15px; color: #e6e8de }
+nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px }
+button { position: relative; overflow: hidden; height: clamp(54px,8vh,82px); padding: 0; border: 2px solid transparent; background: #1d2320; color: white; cursor: pointer; border-radius: 4px; font: inherit }
+button img { height: 100%; width: 100%; object-fit: cover; display: block }
+button span { position: absolute; inset: 0; display: flex; align-items: end; padding: 5px 7px; text-shadow: 0 1px 4px #000; background: linear-gradient(transparent,#000a); font-size: 13px }
+button[aria-pressed=true],button:focus-visible { border-color: #d5ddbf }
+@media(max-width:650px) { main { padding-top: 16px } header { margin-bottom: 12px } .stage { height:auto; aspect-ratio: 8 / 5 } nav { grid-template-columns: repeat(3,minmax(0,1fr)) } button { height: 66px } }
+</style>
+<main>
+<header><h1>老屋细部</h1><a class="back" href="/cn">← 返回竹林老屋</a></header>
+<div class="stage"><img id="still" src="03-老灶间.jpg" alt="灶间后窗与窗下的旧木案"></div>
+<p class="caption" aria-live="polite">灶间后窗与窗下的旧木案</p>
+<nav aria-label="切换照片"></nav>
+</main>
+<script>
+const files = ['03-老灶间.jpg','04-木窗旋闩.jpg','06-备用青瓦.jpg'];
+const copy = {
+  zh: {lang:'zh-CN', home:'/cn', title:'老屋细部', brand:'竹林老屋', back:'返回竹林老屋', switcher:'切换照片', shots:[
+    ['老灶间','灶间后窗与窗下的旧木案'], ['木窗旋闩','木窗的榫接、铁合页和旋闩'], ['备用青瓦','靠墙平放的备用青瓦']]},
+  en: {lang:'en', home:'/', title:'House details', brand:'Bamboo Old House', back:'Back to the old house', switcher:'Choose a photograph', shots:[
+    ['Old kitchen','The rear kitchen window and worn workbench'], ['Window latch','Joinery, iron hinges and a wooden latch'], ['Stored roof tiles','Spare clay tiles nested against the wall']]},
+  ja: {lang:'ja', home:'/ja', title:'古民家の細部', brand:'竹林の古民家', back:'竹林の古民家へ戻る', switcher:'写真を選ぶ', shots:[
+    ['昔の台所','台所の奥の窓と使い込まれた作業台'], ['木窓の掛け金','木組み、鉄の蝶番と回転式の掛け金'], ['保管した瓦','壁際に重ねて置いた予備の瓦']]}
+};
+const requested = new URLSearchParams(location.search).get('lang');
+const t = Object.hasOwn(copy, requested) ? copy[requested] : copy.zh;
+document.documentElement.lang = t.lang;
+document.title = t.title + ' · ' + t.brand;
+document.querySelector('h1').textContent = t.title;
+const back = document.querySelector('.back');
+back.href = t.home;
+back.textContent = '← ' + t.back;
+const nav = document.querySelector('nav');
+nav.setAttribute('aria-label', t.switcher);
+const still = document.querySelector('#still');
+const caption = document.querySelector('.caption');
+function selectShot(index) {
+  still.src = files[index];
+  still.alt = t.shots[index][1];
+  caption.textContent = still.alt;
+  Array.from(nav.children).forEach((button,i) => button.setAttribute('aria-pressed', String(i === index)));
+}
+files.forEach((file,index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  const image = document.createElement('img');
+  image.alt = '';
+  image.src = file;
+  const label = document.createElement('span');
+  label.textContent = t.shots[index][0];
+  button.append(image,label);
+  nav.append(button);
+  button.onclick = () => selectShot(index);
+});
+selectShot(0);
+</script>
+</html>

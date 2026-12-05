@@ -53,7 +53,7 @@ export function shadeWindowRecesses(material: MeshStandardMaterial, night: { val
             if (p.x>-.82 && p.x<4.65) bounce=windowIrradiance(p,n,vec3(2.25,4.83,-13.30),2.7)+windowIrradiance(p,n,vec3(-.80,4.83,-11.25),2.7);
             else if (p.x>4.75 && p.x<10.08) bounce=windowIrradiance(p,n,vec3(8.20,4.83,-13.30),2.7)+windowIrradiance(p,n,vec3(10.06,4.83,-10.85),2.7);
           } else if (p.y>3.22 && p.y<6.70 && p.x>3.065 && ((p.z<-.28 && p.z>-4.64 && p.x<7.85)||(p.z<=-4.64 && p.z>-6.08 && p.x<10.08))) {
-            bounce=windowIrradiance(p,n,vec3(3.63,4.50,-.05),2.1)+windowIrradiance(p,n,vec3(5.30,4.50,-.05),2.1)+windowIrradiance(p,n,vec3(6.95,4.50,-.05),2.1);
+            bounce=windowIrradiance(p,n,vec3(3.63,4.78,-.05),1.19)+windowIrradiance(p,n,vec3(6.95,4.78,-.05),1.19);
           } else if (p.y>.18 && p.y<3.08 && p.x>-7.84 && ((p.z<-.285 && p.z>-2.805 && p.x<-2.35)||(p.z<=-2.805 && p.z>-8.605 && p.x<-3.065))) {
             bounce=windowIrradiance(p,n,vec3(-4.42,1.735,-.10),1.1)+windowIrradiance(p,n,vec3(-3.12,1.32,-.10),1.8)+windowIrradiance(p,n,vec3(-5.80,1.76,-8.56),1.57);
           } else if (p.y>3.22 && p.y<6.19 && p.x>-3.065 && p.x<3.065 && p.z<-.28 && p.z>-8.2) {
@@ -100,7 +100,7 @@ export function shadeWindowRecesses(material: MeshStandardMaterial, night: { val
             && ((p.z < -.28 && p.z > -4.64 && p.x < 7.85)
              || (p.z <= -4.64 && p.z > -6.08 && p.x < 10.08));
           if (store) {
-            float front = min(min(distance(p,vec3(3.63,4.62,-.05)),distance(p,vec3(5.30,4.62,-.05))),distance(p,vec3(6.95,4.62,-.05)));
+            float front = min(distance(p,vec3(3.63,4.78,-.05)),distance(p,vec3(6.95,4.78,-.05)));
             float back = distance(p,vec3(6.00,4.62,-6.13));
             float original=min(.96,.61 + .36 * exp(-.34 * front) + .22 * exp(-.44 * back));
             return mix(min(.88,.26 + .46 * exp(-.38 * front) + .26 * exp(-.48 * back)),original,oldHouseNight);
