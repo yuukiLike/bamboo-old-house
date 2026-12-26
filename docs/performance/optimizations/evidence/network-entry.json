@@ -1,0 +1,198 @@
+{
+  "baseline": "31ea985",
+  "rawGlbBytes": 38265124,
+  "packedGlbBytes": 27418543,
+  "backgroundLodBytes": 594640,
+  "fields": [
+    "iteration",
+    "scenario",
+    "ttfbMs",
+    "tlsMs",
+    "fcpMs",
+    "firstModelMs",
+    "lastModelMs",
+    "modelSpanMs",
+    "controlsMs",
+    "readyMs",
+    "modelTransferBytes",
+    "local",
+    "revalidated",
+    "network"
+  ],
+  "measurements": {
+    "home-disk": {
+      "createdAt": "2026-12-26T12:27:14.501Z",
+      "browser": "158.0.8127.18",
+      "profile": "desktop",
+      "mbps": 0,
+      "latencyMs": 0,
+      "cacheProfile": "temporary-disk",
+      "url": "https://yuuki.fans/",
+      "source": "synthetic",
+      "rows": [
+        [1, "direct", 731, 427, 1972, 2848, 21658, 18810, 25254, 26269, 38267224, 0, 0, 7],
+        [1, "link", 521, 218, 1944, 2540, 21405, 18865, 25053, 26072, 38267224, 0, 0, 7],
+        [1, "revisit", 296, 0, 352, 376, 728, 352, 4376, 5388, 2100, 0, 7, 0],
+        [2, "link", 572, 288, 1896, 2443, 21290, 18848, 24826, 25851, 38267224, 0, 0, 7],
+        [2, "revisit", 304, 0, 384, 404, 660, 256, 4304, 5319, 2100, 0, 7, 0],
+        [2, "direct", 568, 250, 976, 1560, 20343, 18783, 24104, 25117, 38267224, 0, 0, 7],
+        [3, "direct", 565, 285, 868, 1561, 21318, 19757, 24939, 25957, 38267224, 0, 0, 7],
+        [3, "link", 536, 226, 816, 1368, 20445, 19077, 25094, 26118, 38267224, 0, 0, 7],
+        [3, "revisit", 272, 0, 352, 367, 653, 285, 5457, 6482, 2100, 0, 7, 0]
+      ]
+    },
+    "gallery-live": {
+      "createdAt": "2026-12-26T12:33:51.189Z",
+      "browser": "158.0.8127.18",
+      "profile": "mobile",
+      "mbps": 0,
+      "latencyMs": 0,
+      "cacheProfile": "temporary-disk",
+      "url": "https://yuuki.fans/",
+      "source": "https://yuuki.fans/kuwan/",
+      "rows": [
+        [1, "link", 604, 0, 924, 1554, 20347, 18793, 23855, 24870, 38267224, 0, 0, 7],
+        [1, "revisit", 256, 0, 316, 350, 658, 307, 4272, 5286, 2100, 0, 7, 0]
+      ]
+    },
+    "live-testing": {
+      "createdAt": "2026-12-26T12:25:08.832Z",
+      "browser": "158.0.8127.18",
+      "profile": "desktop",
+      "mbps": 0,
+      "latencyMs": 0,
+      "cacheProfile": "incognito",
+      "url": "https://yuuki.fans/",
+      "source": "synthetic",
+      "rows": [
+        [1, "link", 10501, 10236, 11276, 11746, 30557, 18811, 44569, 45592, 38267224, 0, 0, 7],
+        [1, "revisit", 243, 0, 316, 337, 16945, 16608, 20565, 21577, 34367212, 0, 5, 2]
+      ]
+    },
+    "before-20": {
+      "createdAt": "2026-12-26T12:30:06.923Z",
+      "browser": "158.0.8127.18",
+      "profile": "desktop",
+      "mbps": 20,
+      "latencyMs": 80,
+      "cacheProfile": "temporary-disk",
+      "url": "http://127.0.0.1:4176/",
+      "source": "synthetic",
+      "rows": [
+        [1, "link", 88, 0, 416, 708, 16473, 15765, 30579, 31597, 38267224, 0, 0, 7],
+        [1, "revisit", 86, 0, 232, 402, 603, 201, 4289, 5304, 2100, 0, 7, 0],
+        [2, "link", 86, 0, 232, 702, 16465, 15763, 20047, 21069, 38267224, 0, 0, 7],
+        [2, "revisit", 86, 0, 232, 398, 623, 225, 4181, 5195, 2100, 0, 7, 0],
+        [3, "link", 85, 0, 232, 706, 16451, 15745, 20012, 21034, 38267224, 0, 0, 7],
+        [3, "revisit", 85, 0, 192, 401, 650, 249, 4194, 5208, 2100, 0, 7, 0]
+      ]
+    },
+    "after-20": {
+      "createdAt": "2026-12-26T12:31:39.361Z",
+      "browser": "158.0.8127.18",
+      "profile": "desktop",
+      "mbps": 20,
+      "latencyMs": 80,
+      "cacheProfile": "temporary-disk",
+      "url": "http://127.0.0.1:4175/",
+      "source": "synthetic",
+      "rows": [
+        [1, "link", 85, 0, 228, 193, 11813, 11619, 15213, 16234, 27423643, 0, 0, 17],
+        [1, "revisit", 85, 0, 128, 93, 353, 260, 3987, 5001, 0, 17, 0, 0],
+        [2, "link", 85, 0, 228, 192, 11832, 11640, 15276, 16302, 27423643, 0, 0, 17],
+        [2, "revisit", 85, 0, 124, 94, 360, 267, 3976, 4994, 0, 17, 0, 0],
+        [3, "link", 92, 0, 228, 198, 11843, 11645, 15302, 16327, 27423643, 0, 0, 17],
+        [3, "revisit", 85, 0, 116, 96, 360, 264, 4139, 5153, 0, 17, 0, 0]
+      ]
+    },
+    "worker-memory": {
+      "createdAt": "2026-12-26T12:32:56.970Z",
+      "browser": "158.0.8127.18",
+      "profile": "desktop",
+      "mbps": 0,
+      "latencyMs": 0,
+      "cacheProfile": "incognito",
+      "url": "http://127.0.0.1:8787/",
+      "source": "synthetic",
+      "rows": [
+        [1, "link", 8, 0, 60, 23, 306, 283, 4130, 5150, 27423643, 0, 0, 17],
+        [1, "revisit", 10, 0, 68, 16, 269, 253, 4045, 5056, 0, 17, 0, 0]
+      ]
+    },
+    "gallery-mobile": {
+      "createdAt": "2026-12-26T12:33:39.631Z",
+      "browser": "158.0.8127.18",
+      "profile": "mobile",
+      "mbps": 0,
+      "latencyMs": 0,
+      "cacheProfile": "temporary-disk",
+      "url": "http://127.0.0.1:8787/cn",
+      "source": "http://127.0.0.1:8787/kuwan/",
+      "rows": [
+        [1, "link", 8, 0, 68, 21, 216, 194, 4255, 5273, 27423643, 0, 0, 17],
+        [1, "revisit", 7, 0, 36, 12, 175, 163, 4090, 5103, 0, 17, 0, 0]
+      ]
+    },
+    "final-visit": {
+      "createdAt": "2026-12-26T12:36:50.236Z",
+      "browser": "158.0.8127.18",
+      "profile": "mobile",
+      "mbps": 0,
+      "latencyMs": 0,
+      "cacheProfile": "incognito",
+      "url": "http://127.0.0.1:4175/cn",
+      "source": "http://127.0.0.1:4175/kuwan/index.html",
+      "rows": [
+        [1, "link", 4, 0, 52, 15, 244, 229, 3868, 4881, 27423643, 0, 0, 17],
+        [1, "revisit", 10, 0, 32, 14, 183, 168, 3782, 4799, 0, 17, 0, 0]
+      ]
+    }
+  },
+  "http": [
+    {
+      "cfColo": "LAX",
+      "status": 200,
+      "timingsMs": {
+        "redirect": 0,
+        "dns": 11.031,
+        "tcp": 0.939,
+        "tls": 258.576,
+        "wait": 278.461,
+        "ttfb": 549.111,
+        "download": 164.84,
+        "total": 713.951
+      },
+      "redirects": 0
+    },
+    {
+      "cfColo": "LAX",
+      "status": 200,
+      "timingsMs": {
+        "redirect": 0,
+        "dns": 1.566,
+        "tcp": 7.987,
+        "tls": 237.777,
+        "wait": 273.089,
+        "ttfb": 520.582,
+        "download": 3.491,
+        "total": 524.073
+      },
+      "redirects": 0
+    },
+    {
+      "cfColo": "LAX",
+      "status": 200,
+      "timingsMs": {
+        "redirect": 0,
+        "dns": 2.327,
+        "tcp": 9.144,
+        "tls": 270.141,
+        "wait": 279.1,
+        "ttfb": 560.807,
+        "download": 6.906,
+        "total": 567.713
+      },
+      "redirects": 0
+    }
+  ]
+}

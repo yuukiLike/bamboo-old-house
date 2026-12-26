@@ -19,6 +19,8 @@ import { createVegetationVisibility } from './vegetation-visibility';
 import { ViewControls } from './view-controls';
 import { createInteriorContact } from './interior-contact';
 import { createHouseLod, loadHouseLod } from './house-lod';
+import modelAssets from './model-assets.json';
+import { assembleModel, downloadModel } from './model-transport';
 import { createViewTransition } from './view-transition';
 import { createFrameReadySignal } from '../scene-transition';
 import { WALK_SCROLL_CYCLES, walkScrollPosition } from '../walk-navigation';
@@ -137,20 +139,17 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
   const fetchModel=async(url:string,index:number)=>{
    let finish=beginPhase('model.download',{model:url,index});
    try {
-   const response=await fetch(`${url}?v=${encodeURIComponent(BUILD_ID)}`,{signal:controller.signal});if(!response.ok)throw new Error(`资源未能载入 (${response.status})`);
-   if(!response.body)throw new Error('资源为空');const reader=response.body.getReader(),chunks:Uint8Array[]=[];
-   let bytes=0;
-   while(true){const {value,done}=await reader.read();if(done)break;chunks.push(value);bytes+=value.length;}
+   const download=await downloadModel(url,BUILD_ID,controller.signal),{bytes}=download;
    finish('success',{bytes});
    finish=beginPhase('model.buffer-assembly',{model:url,index,bytes});
-   const buffer=new Uint8Array(bytes);let offset=0;for(const chunk of chunks){buffer.set(chunk,offset);offset+=chunk.length;}
+   const buffer=assembleModel(download);
    finish();
    finish=beginPhase('model.parse',{model:url,index});
-   const gltf=await loader.parseAsync(buffer.buffer,'/models/');if(disposed){disposeObjects(gltf.scene);releaseResources();throw new Error('SCENE_DISPOSED');}loadedGroups.push(gltf.scene);finish();return gltf.scene;
+   const gltf=await loader.parseAsync(buffer,'/models/');if(disposed){disposeObjects(gltf.scene);releaseResources();throw new Error('SCENE_DISPOSED');}loadedGroups.push(gltf.scene);finish();return gltf.scene;
    }catch(error){finish(controller.signal.aborted?'cancelled':phaseStatus(error));throw error;}
   };
   hooks.onStage?.('waking');
-  const models=Promise.all([fetchModel('/models/architecture.glb',0),fetchModel('/models/bamboo.glb',1),fetchModel('/models/understory.glb',2),fetchModel('/models/background-foliage.glb',3),fetchModel('/models/porch-bamboo.glb',4),fetchModel('/models/dry-fuel.glb',5),fetchModel('/models/house-landscape.glb',6)]);
+  const models=Promise.all(modelAssets.requiredModels.map((name,index)=>fetchModel('/models/'+name,index)));
   const houseIndices=loadHouseLod(controller.signal).catch(error=>{
    if(!controller.signal.aborted)console.warn('Distant house geometry unavailable; using the original exterior.',error);
   });

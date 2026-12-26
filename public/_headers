@@ -1,3 +1,13 @@
 # Match version and alias URLs only; leave the production hostname unchanged.
 https://:preview-bamboo-old-house.:subdomain.workers.dev/*
   X-Robots-Tag: noindex
+
+# Only the build emits these content-addressed paths.
+/models/immutable/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/_next/static/chunks/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/_next/static/css/*
+  Cache-Control: public, max-age=31536000, immutable

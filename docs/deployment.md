@@ -10,6 +10,8 @@
 | Node.js 要求 | `>=22.13.0`，与 `package.json` 一致 |
 | pnpm | `11.14.0`，构建变量可设 `PNPM_VERSION=11.14.0` |
 
+构建会在静态导出后写入按内容寻址的压缩模型和入口提示，发布时须包含 `models/immutable/` 和 `_headers`。可用 `pnpm perf:assets` 离线检查。候选版本与正式域名要分别复测[跨页进入及缓存](./performance/network-entry.md)，不要把本地缓存结果套到线上。
+
 ## 三语页面
 
 | 访问路径 | 语言 | 构建文件 |

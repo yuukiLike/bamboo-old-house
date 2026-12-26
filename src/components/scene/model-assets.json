@@ -1,0 +1,12 @@
+{
+  "requiredModels": [
+    "architecture.glb",
+    "bamboo.glb",
+    "understory.glb",
+    "background-foliage.glb",
+    "porch-bamboo.glb",
+    "dry-fuel.glb",
+    "house-landscape.glb"
+  ],
+  "lodName": "architecture-lod.bin"
+}

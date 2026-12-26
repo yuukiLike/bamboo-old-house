@@ -1,5 +1,11 @@
 # 3D 页面性能采集与分析
 
+`pnpm perf:dashboard` 重建跨页加载性能看板。查看[启动方式和图表口径](../../docs/performance/network-entry.md#打开可视化看板)。每次 `pnpm perf:network` 也会在该次输出目录生成可独立打开的交互式 `report.html`，支持其他 3D 场景的适配器。
+
+本次新版正式发布后执行 `pnpm perf:dashboard --measure-after` 复测正式站并填入第三组。已有完整采集时可用 `pnpm perf:dashboard --after <network.json>`。详见[发布前估算及复测](../../docs/performance/network-entry.md#如何估算和复测上线效果)。
+
+排查线上或跨页进入慢，先看[网络检测与模型交付](../../docs/performance/network-entry.md)。`pnpm perf:http --url https://yuuki.fans/` 测连接，`pnpm perf:network --url https://yuuki.fans/` 测浏览器直达、跨站点击和复访，`pnpm perf:assets` 核对本地生产包。
+
 这是竹屋的项目入口：`run.mjs` 注入项目适配器、业务计时来源和操作流程；通用实现已移入可整体复制的 [`tools/scene-perf/`](../../tools/scene-perf/README.md)。`pnpm perf` / `pnpm perf:report` 命令保持不变。
 
 持续优化的分支关系、阶段结果和详细证据统一记录在 [3D 性能优化记录](../../docs/performance/optimization-log.md)。
@@ -83,7 +89,7 @@ python3 -m http.server 4180 --bind 127.0.0.1 --directory outputs/performance
 
 | 场景 | 真实操作 | 主要观察对象 |
 | --- | --- | --- |
-| `initial-3d` | 打开页面 → 控件启用且画布淡入完成 | 导航、动态模块、六组模型、场景构建、编译和预热 |
+| `initial-3d` | 打开页面 → 控件启用且画布淡入完成 | 导航、动态模块、七组模型、场景构建、编译和预热 |
 | `free-outdoor` | 点击“自由看看” | 第一次视图切换与快照 |
 | `interior-first` | 点击楼层入口，上楼 | 移动端首次创建室内渲染管线及首帧 |
 | `outdoor-return` | 点击楼层入口，返回院坝 | 室内外切换 |

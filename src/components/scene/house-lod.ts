@@ -2,6 +2,8 @@ import * as T from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import metadata from './generated/house-lod.json';
 import { createInteriorDetails } from './interior-details';
+import modelAssets from './model-assets.json';
+import { modelUrls } from './model-transport';
 
 // The opening desktop walk camera is 23.44 m away after FOV correction.
 const balancedDistance=23;
@@ -21,7 +23,7 @@ export async function decodeHouseLod(bytes:Uint8Array){
 
 export async function loadHouseLod(signal:AbortSignal){
  signal.throwIfAborted();
- const response=await fetch(`/models/architecture-lod.bin?v=${metadata.hash}`,{signal,priority:'low'});
+ const response=await fetch(modelUrls('/models/'+modelAssets.lodName,metadata.hash)[0],{signal,priority:'low'});
  if(!response.ok)throw new Error(`HOUSE_LOD_HTTP_${response.status}`);
  const bytes=await response.arrayBuffer();
  signal.throwIfAborted();

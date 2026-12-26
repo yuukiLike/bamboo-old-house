@@ -327,7 +327,7 @@ export default function Experience({ initialLocale }: { initialLocale: Locale })
   {performancePanel}
   <a className="skip-link" href="#view-controls" onClick={(e)=>{e.preventDefault();document.querySelector<HTMLButtonElement>('#view-controls button')?.focus({preventScroll:true});}}>{t.ui.skip}</a>
   <div className="scene-shell" aria-hidden={!panorama} aria-busy={entering||sceneBusy}>
-   <picture><source media="(max-width:700px)" srcSet="/scene-poster-mobile.webp"/><img className="fallback-view" src="/scene-poster.webp" alt="" /></picture>
+   <picture><source media="(max-width:700px)" srcSet="/scene-poster-mobile.webp"/><img className="fallback-view" fetchPriority="high" src="/scene-poster.webp" alt="" /></picture>
    <div ref={mount} className={`scene-mount ${ready?'ready':''}`} />
    <div ref={transitionVeil} className="scene-loading-veil" />
   </div>

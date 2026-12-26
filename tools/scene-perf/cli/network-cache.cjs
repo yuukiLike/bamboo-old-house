@@ -5,7 +5,7 @@ const MAX_CHAIN_EVENTS = 20;
 const MATCH_TOLERANCE_MS = 75;
 const RESPONSE_HEADERS = new Set([
   'cf-cache-status', 'age', 'cache-control', 'etag', 'last-modified', 'expires',
-  'cdn-cache-control', 'cloudflare-cdn-cache-control',
+  'cdn-cache-control', 'cloudflare-cdn-cache-control', 'content-encoding',
 ]);
 const REQUEST_HEADERS = new Set(['if-none-match', 'if-modified-since', 'cache-control', 'pragma']);
 
@@ -33,6 +33,11 @@ function normalizedUrl(value) {
 }
 
 function createNetworkCapture(commands) {
+  return captureSession(() => commands.cdp?.getRawClient());
+}
+
+// Both Browsertime and Playwright enable Network before attaching listeners.
+function captureSession(getClient) {
   const buckets = new Map();
   const ignoredRequestIds = new Set();
   const records = [];
@@ -87,9 +92,8 @@ function createNetworkCapture(commands) {
   }
 
   try {
-    client = commands.cdp?.getRawClient();
-    if (!client?.on || !client?.removeListener || !client.Network) throw new Error('Browsertime CDP client unavailable');
-    // Browsertime enables Network on this client before invoking the scenario.
+    client = getClient();
+    if (!client?.on || !client?.removeListener || !(client.Network || client.send)) throw new Error('CDP client unavailable');
     // Reuse that session without changing cache, headers, interception or tracing.
     listen('Network.requestWillBeSent', event => {
       // Embedded GLTF images may use very large data URLs. They cannot provide
@@ -248,4 +252,4 @@ function createNetworkCapture(commands) {
   return { attach, dispose };
 }
 
-module.exports = { createNetworkCapture, VERSION };
+module.exports = { createNetworkCapture, captureSession, VERSION };

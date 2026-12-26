@@ -53,5 +53,8 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Verify startup model bytes and cache policy
+        run: pnpm perf:assets
+
       - name: Check deployable assets
         run: node scripts/release.mjs inspect

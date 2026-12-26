@@ -8,7 +8,27 @@ export default defineConfig(({ isPreview }) => {
   if (isPreview) {
     return {
       build: { outDir: 'dist/client' },
+      appType: 'mpa',
       preview: { host: '127.0.0.1', port: 4175 },
+      plugins: [
+        {
+          name: 'preview-immutable-assets',
+          configurePreviewServer(server) {
+            server.middlewares.use((req, res, next) => {
+              const url = req.url?.split('?')[0] ?? '';
+              if (
+                /^\/(models\/immutable|_next\/static\/(chunks|css))\//.test(url)
+              ) {
+                res.setHeader(
+                  'Cache-Control',
+                  'public, max-age=31536000, immutable',
+                );
+              }
+              next();
+            });
+          },
+        },
+      ],
     };
   }
 
