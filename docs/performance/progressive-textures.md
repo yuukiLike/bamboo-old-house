@@ -8,6 +8,33 @@
 
 预估各轮的可操作时间时，假定有效吞吐不变，将首屏模型请求跨度按 15,552,483 / 27,418,543 缩放，其余时间不变。逐轮推算后取中位数，手机模拟约 **17.3 秒**（三轮推算范围 12.1 至 18.5 秒），桌面约 **12.1 秒**。两组基准采自不同时段。这个估算未模拟连接竞争和设备变化，不能用来推断手机硬件性能。首屏模型传输预期 15.56 MB，补齐原图后约 28.45 MB，缓存正常时复访模型传输预期为 0 B。
 
+## 2026-12-27 正式站复测
+
+确认 [`426ec90`](https://github.com/yuukiLike/bamboo-old-house/commit/426ec90) 的首页模型清单、四个高清包与看板快照已在正式域名生效后，使用同一台 Mac 和同一版 Chrome，串行运行以下测试。每组使用新浏览器配置，三轮独立首访，每次跨页首访后再用原配置复访一次。没有施加带宽或延迟限制。手机模拟只调整视口、像素比和触摸，未测量手机芯片、WebKit 或真实蜂窝网络。
+
+| 正式站路径 | 分片版首访可操作 | 渐进版发布前预估 | 渐进版首访可操作 | 原图就绪 | 渐进版复访可操作 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 手机模拟跨站点击 | 27.07 s | 17.3 s | 12.05 s | 15.93 s | 4.01 s |
+| 桌面跨站点击 | 17.90 s | 12.1 s | 11.62 s | 15.26 s | 3.99 s |
+| 手机模拟从库湾画廊返回 | 17.89 s（单轮） | — | 11.54 s | 15.23 s | 3.83 s |
+| 桌面直接打开 | 17.92 s | — | 11.54 s | 15.24 s | — |
+
+各项独立取三轮中位数，旧版画廊返回只有一次记录。手机模拟的跨站首访分别为 12.10、11.87 和 12.05 秒。旧版模型窗口的平均有效吞吐约为 16.2、9.7、9.0 Mbps，新版为 15.9、16.6、15.5 Mbps，按首屏模型传输量除以请求跨度计算，含请求调度和等待。两次采集的链路条件不同，不能把中位数差额全部归因于代码。旧版首轮 17.94 秒与新版吞吐接近，按照同一方法推算约 12.1 秒，与实测接近。
+
+桌面跨站前后有效吞吐均接近 16 Mbps，控件可用提前约 6.28 秒，缩短 35.1%。首屏模型传输由 27.42 MB 降至 15.56 MB，减少 43.3%。全程模型传输为 28.45 MB，增加 1.03 MB。以上数值包含浏览器估算的响应头，不含可选远景索引。新版 21 次导航均成功，均加载四个高清包，没有缺失和重试。9 次复访的基础模型和高清包均传输 0 B。
+
+在正式站中文页分别以桌面和手机模拟加载原始建筑与渐进版，两个设备配置均恢复了全部 47 个图像索引。步道、庭院、夜景、堂屋共 8 组最终画面对照通过下述阈值。RGB 平均绝对误差最高约 0.0490 / 255，任一通道差值大于 8 的像素占比最高约 0.00062%。
+
+复测命令如下。使用不同目录保留既有采集，只有通过资源指纹和完整性校验的报告才导入[历史摘要](./optimizations/evidence/network-history.json)。
+
+```sh
+pnpm perf:network --url https://yuuki.fans/ --profile mobile --flow link --iterations 3 --out outputs/performance/release-after-mobile
+pnpm perf:network --url https://yuuki.fans/ --profile desktop --flow all --iterations 3 --out outputs/performance/release-after-desktop
+pnpm perf:network --url https://yuuki.fans/ --profile mobile --flow link --from 'https://yuuki.fans/kuwan/?lang=en' --iterations 3 --out outputs/performance/release-after-gallery
+pnpm perf:record --id progressive --report outputs/performance/release-after-mobile/network.json --report outputs/performance/release-after-desktop/network.json --report outputs/performance/release-after-gallery/network.json
+pnpm perf:progressive --url https://yuuki.fans/cn --cases visual --out outputs/performance/release-quality
+```
+
 ## 2026-12-27 本机结果
 
 使用 Chrome for Testing 158.0.8127.18 和两个独立的生产构建，同一设备、相同限速，从临时跨站页面点击进入。桌面和手机模拟均取三轮中位数，未在移动 Safari 或手机真机验证。首次手机单轮观察另存于[多版本看板](./network-entry.md#多版本优化历程)。
