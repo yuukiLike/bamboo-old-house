@@ -4,11 +4,15 @@
   const reports = JSON.parse($('#dataset').content.textContent);
   const ids = Object.keys(reports);
   const portfolio = !reports.single;
+  const published = document.body.hasAttribute('data-published');
   const estimates = portfolio
     ? JSON.parse($('#estimates').content.textContent)
     : null;
   const hasAfter = Boolean(reports['home-after']);
   const extra = {
+    ...(reports['gallery-after']
+      ? { 'gallery-after': '新版线上 · 画廊返回' }
+      : {}),
     'gallery-live': '旧版线上 · 画廊返回',
     'live-testing': '旧版线上 · 无痕窗口',
     'worker-memory': '本机 Workers · 无痕窗口',
@@ -23,7 +27,7 @@
   };
   const state = {
     mode: portfolio ? 'live' : 'single',
-    extra: 'gallery-live',
+    extra: Object.keys(extra)[0],
     scenario: 'link',
     round: 0,
     version: 0,
@@ -310,10 +314,11 @@
               .join('')}</nav>`
           : ''
       }
-      <div class="actions"><button data-action="notes" aria-label="测量说明" title="测量说明" class="icon-button">${icon('info', 18)}</button><button data-action="export" class="outline">${icon('export')}导出数据</button></div></div></header>
+      <div class="actions">${published ? `<a class="live-panel-link" href="/cn?perf=1&amp;perfUI=1" title="打开 3D 场景，查看当前设备的实时性能">实时面板${icon('up', 15)}</a>` : ''}<button data-action="notes" aria-label="测量说明" title="测量说明" class="icon-button">${icon('info', 18)}</button><button data-action="export" class="outline" aria-label="导出数据">${icon('export')}<span>导出数据</span></button></div></div></header>
       <div class="wrap content">
         <div class="intro"><div><h1>${live ? '3D 场景上线对比' : '3D 场景加载性能'}</h1><div class="meta">
           <span>${icon(pair ? 'network' : 'globe', 15)}${origin}</span>
+          ${published && live ? `<span>${icon('date', 15)}${esc(reports['home-after'].createdAt.slice(0, 10))} 测试快照</span>` : ''}
           <span>${icon(report.profile === 'mobile' ? 'mobile' : 'desktop', 15)}${report.profile === 'mobile' ? '手机模拟' : '桌面端'}</span>
           <span>${icon('wifi', 15)}${network}</span><span>${live ? icon('bars', 15) + '3 轮中位数' : icon('date', 15) + date}</span>
         </div></div>

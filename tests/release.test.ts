@@ -11,7 +11,7 @@ import {
 
 async function writeLocalizedPages(directory: string) {
   for (const [file, language] of [
-    ['index.html', 'en'], ['cn.html', 'zh-CN'], ['en.html', 'en'], ['ja.html', 'ja'],
+    ['index.html', 'en'], ['cn.html', 'zh-CN'], ['en.html', 'en'], ['ja.html', 'ja'], ['perf.html', 'zh-CN'],
   ]) {
     await writeFile(join(directory, file), `<html lang="${language}"><body>Bamboo</body></html>`);
   }
@@ -25,7 +25,7 @@ await test('release requires an HTML entry point and accepts assets up to 25 MiB
   await writeLocalizedPages(directory);
   await writeFile(join(directory, 'model.glb'), '');
   await truncate(join(directory, 'model.glb'), maxAssetBytes);
-  assert.equal((await inspectAssets(directory)).files, 6);
+  assert.equal((await inspectAssets(directory)).files, 7);
   await truncate(join(directory, 'model.glb'), maxAssetBytes + 1);
   await assert.rejects(inspectAssets(directory), /25 MiB.*model.glb/);
 });
@@ -47,6 +47,9 @@ await test('release rejects omitted locales, wrong language markup, and a missin
   await writeFile(join(directory, 'en.html'), '<html lang="zh-CN"></html>');
   await assert.rejects(inspectAssets(directory), /Wrong HTML language in en.html/);
   await writeFile(join(directory, 'en.html'), '<html lang="en"></html>');
+  await rm(join(directory, 'perf.html'));
+  await assert.rejects(inspectAssets(directory), /Missing localized page: perf.html/);
+  await writeFile(join(directory, 'perf.html'), '<html lang="zh-CN"></html>');
   await rm(join(directory, '404.html'));
   await assert.rejects(inspectAssets(directory), /Missing 404.html/);
 });

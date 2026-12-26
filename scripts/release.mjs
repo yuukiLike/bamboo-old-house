@@ -48,6 +48,7 @@ export async function inspectAssets(directory) {
     ['cn.html', 'zh-CN'],
     ['en.html', 'en'],
     ['ja.html', 'ja'],
+    ['perf.html', 'zh-CN'],
   ]) {
     if (!files.some((file) => file.path === path)) {
       throw new Error(`Missing localized page: ${path}; run pnpm build again.`);

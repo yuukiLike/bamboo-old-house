@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadDashboardReports } from '../scripts/perf/network-dashboard.mjs';
+import { publicDashboard } from '../scripts/perf/network-public.mjs';
 import {
   releaseParts,
   validatePostRelease,
@@ -101,6 +102,39 @@ type Report = {
 const load = async (read: Parameters<typeof loadDashboardReports>[0]) =>
   (await loadDashboardReports(read)) as Record<string, Report>;
 
+await test('public perf route uses archived summaries only and keeps the opt-in scene panel separate', async () => {
+  const page = await publicDashboard();
+  assert.match(page, /<body data-published>/);
+  assert.match(page, /name="robots" content="noindex, nofollow"/);
+  assert.match(page, /href="\/cn\?perf=1&amp;perfUI=1"/);
+  assert.doesNotMatch(
+    page,
+    /127\.0\.0\.1|localhost|\/Users\/|\/models\/immutable|<script src=/,
+  );
+  const data = page.match(/<template id="dataset">([^<]+)<\/template>/)?.[1];
+  assert.ok(data);
+  assert.doesNotMatch(
+    data,
+    /referrer|networkCapture|wireStatus|cacheControl|assetOrigin/,
+  );
+  const reports = JSON.parse(data.replaceAll('&quot;', '"')) as Record<
+    string,
+    {
+      summaryOnly: boolean;
+      runs: { scenario: string; controlsMs: number }[];
+    }
+  >;
+  assert.ok(Object.values(reports).every((r) => r.summaryOnly));
+  const linkTimes = (id: string) =>
+    reports[id].runs
+      .filter((r) => r.scenario === 'link')
+      .map((r) => r.controlsMs)
+      .sort((a, b) => a - b);
+  assert.equal(linkTimes('home-disk')[1], 25053);
+  assert.equal(linkTimes('home-after')[1], 17897);
+  assert.deepEqual(linkTimes('gallery-after'), [17887]);
+});
+
 await test('release fingerprint matches the archived 17 model parts and accepts complete production captures', async () => {
   const archived = (await load(async () => null))['after-20'].runs[0];
   const report = postReleaseFixture();
@@ -164,7 +198,9 @@ await test('post-release results reject local, stale, incomplete, mixed and dupl
 
 await test('historical dashboard works without local captures and preserves model bytes on cache hits', async () => {
   const reports = await load(async () => null);
-  assert.equal(Object.keys(reports).length, 8);
+  assert.equal(Object.keys(reports).length, 10);
+  assert.equal(reports['home-after'].runs.length, 9);
+  assert.equal(reports['gallery-after'].runs.length, 2);
   for (const report of Object.values(reports)) {
     assert.equal(report.summaryOnly, true);
     for (const run of report.runs) {

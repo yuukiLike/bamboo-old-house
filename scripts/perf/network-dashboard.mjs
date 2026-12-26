@@ -15,7 +15,20 @@ const base = fileURLToPath(
 // Each archived model array follows the corresponding network-entry row.
 // Encoded body size is available even on cache hits. Keep it separate from
 // the transfer size reported by the browser for this particular visit.
-function archivedReport(id, { rows, ...metadata }) {
+function archivedReport(
+  id,
+  {
+    rows,
+    createdAt,
+    browser,
+    profile,
+    mbps,
+    latencyMs,
+    cacheProfile,
+    url,
+    source,
+  },
+) {
   const runs = rows.map((row, i) => {
     const { local, network, revalidated, ...timings } = Object.fromEntries(
       evidence.fields.map((key, field) => [key, row[field]]),
@@ -39,7 +52,14 @@ function archivedReport(id, { rows, ...metadata }) {
     };
   });
   return {
-    ...metadata,
+    createdAt,
+    browser,
+    profile,
+    mbps,
+    latencyMs,
+    cacheProfile,
+    url,
+    source,
     summaryOnly: true,
     flow: runs.some((r) => r.scenario === 'direct') ? 'all' : 'link',
     iterations: Math.max(...runs.map((r) => r.iteration)),
@@ -48,6 +68,8 @@ function archivedReport(id, { rows, ...metadata }) {
 }
 
 async function readCapture(id) {
+  // Only postRelease() can replace the published measurement with a raw run.
+  if (id === 'home-after') return null;
   try {
     return JSON.parse(await readFile(join(base, id, 'network.json'), 'utf8'));
   } catch (error) {

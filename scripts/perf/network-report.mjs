@@ -189,12 +189,13 @@ function details(report, index) {
 }
 
 // Bind the executable script to its hash. All captured values are inert text.
-export function renderNetworkDashboard(reports) {
+export function renderNetworkDashboard(reports, { published = false } = {}) {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  ${published ? '<meta name="robots" content="noindex, nofollow">' : ''}
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${digest}'; base-uri 'none'">
   <title>3D 场景加载性能</title><style>${css}</style></head>
-  <body>
+  <body${published ? ' data-published' : ''}>
   <main id="dashboard"></main>
   <dialog id="inspector" aria-label="测量详情"><div class="modal-head">
    <b id="dialog-title">测量详情</b><form method="dialog"><button aria-label="关闭" class="icon-button">×</button></form></div>

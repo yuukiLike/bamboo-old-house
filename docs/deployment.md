@@ -20,6 +20,9 @@
 | `/cn` | 中文 | `dist/client/cn.html` |
 | `/ja` | 日本語 | `dist/client/ja.html` |
 | `/en` | English（兼容旧链接） | `dist/client/en.html` |
+| `/perf` | 中文性能对比快照 | `dist/client/perf.html` |
+
+`pnpm build` 使用仓库内的测量摘要生成独立的 [性能看板](https://yuuki.fans/perf)，不依赖构建机本地的 `outputs/`。页面公开可读，设置了 `noindex`。查看当前设备的实时数据可从看板进入 [3D 场景诊断面板](https://yuuki.fans/cn?perf=1&perfUI=1)。
 
 Cloudflare Pages 会将路径匹配到对应 HTML，并支持省略 `.html` 的网址，因此三语使用同一个 Pages 项目即可。[Pages 路径匹配](https://developers.cloudflare.com/pages/configuration/serving-pages/)
 

@@ -30,7 +30,8 @@ await test('the offline forecast is isolated from the recorded reports and absen
     /<template id="dataset">([^<]+)<\/template>/,
   )?.[1];
   assert.ok(captures);
-  assert.doesNotMatch(captures, /home-after|cold-model-window-ratio/);
+  assert.match(captures, /home-after/);
+  assert.doesNotMatch(captures, /cold-model-window-ratio/);
   assert.match(html, /<template id="estimates">[^<]+cold-model-window-ratio/);
   assert.doesNotMatch(
     renderNetworkReport({ runs: [] }),

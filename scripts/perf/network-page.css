@@ -154,6 +154,33 @@ nav [aria-pressed='true']:after {
   margin-left: auto;
   gap: 14px;
 }
+.live-panel-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--sub);
+  text-decoration: none;
+  font-size: 13px;
+}
+.live-panel-link:hover,
+.live-panel-link:focus-visible {
+  color: var(--active);
+}
+@media (max-width: 790px) {
+  [data-published] .actions .outline span {
+    display: none;
+  }
+  [data-published] .actions .outline {
+    width: 34px;
+    padding: 0;
+  }
+}
+@media (max-width: 370px) {
+  .live-panel-link {
+    font-size: 12px;
+    gap: 1px;
+  }
+}
 .icon-button {
   height: 35px;
   width: 35px;
