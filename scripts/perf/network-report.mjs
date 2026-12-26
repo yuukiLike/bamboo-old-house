@@ -190,10 +190,15 @@ function details(report, index) {
 
 // Bind the executable script to its hash. All captured values are inert text.
 export function renderNetworkDashboard(reports, { published = false } = {}) {
+  // Pages may inject the site's existing beacon with or without a version
+  // suffix. Do not add it here or allow it in offline reports.
+  const analytics = published
+    ? ' https://static.cloudflareinsights.com/beacon.min.js https://static.cloudflareinsights.com/beacon.min.js/; connect-src https://yuuki.fans/cdn-cgi/rum https://yuuki.fans/cdn-cgi/rum/ https://cloudflareinsights.com/cdn-cgi/rum https://cloudflareinsights.com/cdn-cgi/rum/'
+    : '';
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   ${published ? '<meta name="robots" content="noindex, nofollow">' : ''}
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${digest}'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${digest}'${analytics}; base-uri 'none'">
   <title>3D 场景加载性能</title><style>${css}</style></head>
   <body${published ? ' data-published' : ''}>
   <main id="dashboard"></main>

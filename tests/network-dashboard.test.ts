@@ -106,6 +106,10 @@ await test('public perf route uses archived summaries only and keeps the opt-in 
   const page = await publicDashboard();
   assert.match(page, /<body data-published>/);
   assert.match(page, /name="robots" content="noindex, nofollow"/);
+  assert.match(
+    page,
+    /https:\/\/static\.cloudflareinsights\.com\/beacon\.min\.js /,
+  );
   assert.match(page, /href="\/cn\?perf=1&amp;perfUI=1"/);
   assert.doesNotMatch(
     page,

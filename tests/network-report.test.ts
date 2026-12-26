@@ -59,6 +59,7 @@ await test('network report escapes text, preserves wire evidence and scales each
   assert.equal(scripts.length, 1);
   const digest = createHash('sha256').update(scripts[0][1]).digest('base64');
   assert.ok(html.includes(`script-src 'sha256-${digest}'`));
+  assert.doesNotMatch(html, /cloudflareinsights\.com|connect-src/);
   assert.ok(renderNetworkReport({ runs: [] }).includes(scripts[0][0]));
   assert.match(html, /<template id="dataset">[^<]+<\/template>/);
   assert.match(html, /&quot;&gt;&lt;script&gt;/);
