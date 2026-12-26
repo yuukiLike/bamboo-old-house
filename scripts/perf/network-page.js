@@ -116,6 +116,7 @@
   const versions = portfolio
     ? JSON.parse($('#history').content.textContent)
     : null;
+  const query = new URLSearchParams(location.search);
   const historyView = portfolio
     ? createHistoryView(
         versions,
@@ -130,13 +131,32 @@
           percent,
           scenarios,
         },
-        published
-          ? matchMedia('(max-width: 768px)').matches
-            ? 'mobile'
-            : 'desktop'
-          : '',
+        ['desktop', 'mobile'].includes(query.get('profile'))
+          ? query.get('profile')
+          : published
+            ? matchMedia('(max-width: 768px)').matches
+              ? 'mobile'
+              : 'desktop'
+            : '',
       )
     : null;
+  if (historyView) {
+    const indexOfVersion = (name) =>
+      versions.findIndex((v) => v.id === query.get(name));
+    historyView.update(
+      'history-pair',
+      indexOfVersion('from') + '-' + indexOfVersion('to'),
+    );
+  }
+  function updateHistory(field, value) {
+    historyView.update(field, value);
+    if (field !== 'history-pair' || !published) return;
+    const { baseline, current } = historyView.model();
+    const url = new URL(location.href);
+    url.searchParams.set('from', versions[baseline.i].id);
+    url.searchParams.set('to', versions[current.i].id);
+    window.history.replaceState(null, '', url);
+  }
   // Compute independent medians for the headline figures. For time-series
   // views choose an actual run, never a synthetic series of median endpoints.
   function series(id, scenario, label, round = state.round) {
@@ -882,8 +902,8 @@
       state.version = Number(value);
       $('#composition').innerHTML = ring(getView().sets);
     } else {
-      if (action === 'history-scenario') {
-        historyView.update(action, value);
+      if (action === 'history-scenario' || action === 'history-pair') {
+        updateHistory(action, value);
       } else if (action === 'mode') {
         state.mode = value;
         state.scenario = 'link';
@@ -902,7 +922,7 @@
   $('#dashboard').addEventListener('change', (e) => {
     const { field } = e.target.dataset;
     if (field?.startsWith('history-')) {
-      historyView.update(field, e.target.value);
+      updateHistory(field, e.target.value);
     } else if (field === 'extra') {
       state.extra = e.target.value;
       state.round = 0;

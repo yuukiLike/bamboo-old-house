@@ -172,7 +172,7 @@ await test('public history uses independent medians, separates environments and 
   assert.equal(result.rows[0].full, null);
   view.update('history-date-1', '1');
   assert.equal(view.model().rows[1].controls, 15276);
-  view.update('history-baseline', '1');
+  view.update('history-pair', '1-2');
   assert.equal(view.model().baseline.i, 1);
   view.update('history-scenario', 'revisit');
   assert.equal(view.model().rows[0].total, 2100);
@@ -206,7 +206,7 @@ await test('a fourth version joins the chart without merging laboratory and live
   assert.equal(view.model().current.i, 3);
   assert.equal(view.model().measured.length, 4);
   assert.match(view.render(), /版本3/);
-  view.update('history-baseline', '2');
+  view.update('history-pair', '2-3');
   assert.equal(view.model().baseline.i, 2);
   view.update('history-group', '1');
   assert.equal(view.model().measured.length, 1);
