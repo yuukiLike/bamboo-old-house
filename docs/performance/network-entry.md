@@ -17,13 +17,43 @@ python3 -m http.server 4177 --bind 127.0.0.1 --directory outputs/performance/res
 
 看板优先使用时间戳匹配的完整 `network.json`。缺少原始记录时，使用[导航归档](./optimizations/evidence/network-entry.json)和[模型归档](./optimizations/evidence/network-models.json)重建，时间精确到毫秒，无法展示逐请求瀑布和响应头。新采集的 `pnpm perf:network` 在各自输出目录生成单次任务的独立可视化 `report.html`，不会改写历史对照。
 
-## 如何估算和复测上线效果
+## 多版本优化历程
+
+本机看板和发布构建的 `/perf` 默认打开「优化历程」。三版的[结果与口径](./optimization-log.md)涵盖首屏模型、完整模型、老屋单项及可操作时间。「上线对比」保留分片压缩发布前的预估和发布后的实测。「本机对比」保留当时的原始 A/B 曲线。两者的首次测量不随新归档变化。
+
+「优化历程」按本机或正式站、桌面或手机模拟、带宽、延迟、来源页和进入方式区分实测。发布看板优先显示最新版本的线上不限速跨页测量，窄屏优先选择手机模拟，宽屏选择桌面。缺少该组实测时默认显示本机桌面 20 Mbps 的对照。每版默认选该条件下最新的一组完整采集，在「实测记录」切换以前的采集时间。「对比」可更换基准版本。图表始终显示全部阶段，缺失的数据不作推算。导出包含所有版本的脱敏逐轮记录。
+
+### 向历史追加数据
+
+每次采集使用新目录。以下示例对已构建的本机渐进版复测。正式发布后将采集命令替换为 `pnpm perf:network --url https://yuuki.fans/ --iterations 3 --out outputs/performance/progressive-live`，相应调整导入路径，仍然用 `--id progressive`。
+
+```sh
+pnpm perf:network --url http://127.0.0.1:4175/ --flow link --iterations 3 \
+  --mbps 20 --latency-ms 80 --out outputs/performance/progressive-recheck
+pnpm perf:record --id progressive --report outputs/performance/progressive-recheck/network.json
+pnpm perf:dashboard
+```
+
+新优化阶段首次导入使用独立的 `--id`，同时传入 `--label`、`--change`、`--revision`（实测提交或构建的十六进制摘要）。例如在新版本采集完成后运行以下命令，将示例内容换为本次版本的信息。可以重复传入 `--report`，一次导入同一版本的多份记录。
+
+```sh
+pnpm perf:record --id next-release --label "版本名称" --change "改动说明" \
+  --revision "$(git rev-parse --short HEAD)" --report outputs/performance/next-release/network.json
+```
+
+[归档脚本](../../scripts/perf/network-history.mjs)从原始报告提取白名单字段，写入[历史摘要](./optimizations/evidence/network-history.json)。前两版的旧记录直接引用既有归档。每条 samples 数组依次记录轮次、进入方式、控件可用毫秒、淡入结束毫秒、原图提交毫秒、基础传输字节、高清传输字节。没有单独原图时间戳时保留 null。样本按测试时间去重，校验模型和高清包的路径与编码体积指纹。相同资产的不同程序版本需要自行指定新的版本 ID，模型指纹不能区分仅脚本变更。每次导入只接受完整、无错误、无高清重试的正式测试，异常测试另存原报告。未收录的测量不覆盖历史。执行 `pnpm perf:dashboard` 生成本机报告，`pnpm build` 将归档嵌入发布产物。两条命令均不会部署网站。
+
+## 渐进式贴图
+
+[本轮验收和复现步骤](./progressive-textures.md)分开记录控件可用、原图替换完成后的首帧和下载总量。`/perf` 的三组历史数据属于上次分片压缩发布。渐进版加入「优化历程」，尚未收录该版本的线上实测。
+
+## 分片压缩版的估算和复测
 
 三组卡片都以从导航开始到控件可用为准，固定使用三轮中位数。逐轮切换只影响下方实测详情。预估不生成请求曲线，不参与实测统计，正式站复测后仍保留发布前的预测作为参照。
 
 跨页首访按旧版线上 25.05 秒为基线，仅将本机 20 Mbps、80 ms 下模型加载跨度的降幅（15.763 秒降至 11.640 秒）用于线上原来的 18.865 秒模型加载阶段。其他耗时保持不变。由此估计上线后约 **20.1 秒**，约提前 **4.9 秒**。直达缺少单独的本机对照，沿用跨页首访降幅，估计约 20.0 秒。复访假设 17 片均可复用，以旧版线上复访时间减去本机复访节省的 207 毫秒，估计约 4.2 秒。以上推算基于同一组归档，真实结果受网络、设备和缓存状态影响。
 
-新版正式发布后，在仓库根目录运行以下命令。命令仅采集和更新本机看板，不部署网站。
+以下命令只适用于上次分片压缩发布的 17 片固定指纹。它会拒绝其他版本的资产组合。
 
 ```sh
 pnpm perf:dashboard --measure-after
@@ -77,11 +107,11 @@ pnpm perf:network --url http://127.0.0.1:4175/ --flow link --cache memory
 - 模型请求跨度取首个必需请求到最后一个必需响应结束。分片按编号检查缺失和重复，远景索引不阻塞。传输量来自 Resource Timing，含估算头部。正常 304 也可见约 300 B。CDP 记录实际状态，边缘命中仅取本轮网络证据，详见[缓存口径](./http-cache.md)。
 - 控件可用取 DOM 提交，场景就绪沿用原适配器并含约 1 秒淡入和 100 ms 轮询误差。封面只有成为 LCP 候选才有绘制时间。模型下载后还包括解压、解析、纹理、编译和预热。需要细分时继续用 [pnpm perf](./pipeline.md)。原业务 `model.download` 包括应用解压，网络报告中的 `responseEnd` 才是 HTTP 响应结束。
 
-## 本次改动与验收
+## 首次分片压缩改动与验收
 
 仓库基线 `31ea985`。源 GLB、纹理、阴影、分辨率与渲染设置保持原样。构建在静态导出后读取 Vite manifest，提前发现场景模块。封面使用高优先级，支持 DecompressionStream 且未启用省流量时以低优先级预加载建筑第一片。按最多 3 MiB 的原始大小先分片再逐片 gzip，构建逐字节核对。各片按内容哈希命名，组装使用清单顺序。保留原始模型供开发和不支持原生解压的浏览器使用，因此发布目录增大。7 组模型共 17 个请求，合计 **27,418,543 B，减少 28.35%**，另有 594,640 B 的低优先级 LOD。
 
-[静态响应头规则](https://developers.cloudflare.com/workers/static-assets/headers/)仅对带指纹的模型、JS 和 CSS 设一年 immutable。HTML、原始资源及无版本路径不套用长期缓存。CI 的 `perf:assets` 执行离线复核，包含四个语言入口、清单、分片内容、响应头和 28 MB 必需模型预算。此预算按本次产物留出约 0.58 MB 余量，不是平台限制。资源有意扩充时在 [打包脚本](../../scripts/pack-models.mjs)中重新评估。
+[静态响应头规则](https://developers.cloudflare.com/workers/static-assets/headers/)仅对带指纹的模型、JS 和 CSS 设一年 immutable。HTML、原始资源及无版本路径不套用长期缓存。CI 的 `perf:assets` 执行离线复核，包含四个语言入口、清单、分片内容、响应头和 28 MB 必需模型预算。这是首次压缩版的预算。渐进版分别检查 16 MB 首屏和 29 MB 整体预算。资源有意扩充时在 [打包脚本](../../scripts/pack-models.mjs)中重新评估。
 
 | 本机 Vite 生产预览，20 Mbps、80 ms | 原版 | 新版 |
 | --- | ---: | ---: |
@@ -96,7 +126,7 @@ pnpm perf:network --url http://127.0.0.1:4175/ --flow link --cache memory
 ## 发布后与下一站点
 
 1. 先对候选版本跑同一浏览器矩阵。核对 HTML 可重新验证，模型是带指纹的新路径，首访无缺片或重复，复访没有重复下载。发布后再对正式域名重复。Cloudflare 模拟器的 HIT 不作为生产证据。回退需同时恢复 HTML、JS、模型和响应头。
-2. 在主要访客所在地区分别重复采集。若文档连接明显慢，检查 DNS、TLS、跳转和运营商路径。若同一模型在多个地区反复出现边缘未命中且首字节高，再按不可变目录检查自定义缓存规则。不要全站缓存 HTML。若下载带宽主导，即使边缘命中仍要传输 27.42 MB，后续优先拆出近景和室内资源，按需加载。避免牺牲原有清晰度。
+2. 在主要访客所在地区分别重复采集。若文档连接明显慢，检查 DNS、TLS、跳转和运营商路径。若同一模型在多个地区反复出现边缘未命中且首字节高，再按不可变目录检查自定义缓存规则。不要全站缓存 HTML。分片版即使边缘命中仍要传输 27.42 MB。渐进版优先下载 15.56 MB，原图补齐后共 28.45 MB，后续需同时观察首屏等待和完整传输量。避免牺牲原有清晰度。
 3. 其他 3D 页面从本仓库运行 `pnpm perf:network --url https://example.org/ --adapter ./my-scene.mjs`。传入可信本地模块，参考[竹屋适配器](../../scripts/perf/adapters/bamboo-network.mjs)。自定义 `isReady` 在页面中独立执行，不能引用外层变量。正则第一组捕获逻辑文件名，分片可用命名组 `part` 和 `total`。独立资源域名显式加入 `assetOrigins`，并在 CDN 开启适当的 CORS 和 Timing-Allow-Origin。缺失时序时保留未知值。
 
 ```js

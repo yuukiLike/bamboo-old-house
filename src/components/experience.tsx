@@ -53,6 +53,7 @@ export default function Experience({ initialLocale }: { initialLocale: Locale })
  const [entryStage,setEntryStage] = useState<SceneStage>('entering');
  const [ready,setReady] = useState(false);
  const [error,setError] = useState(false);
+ const [retryTextures,setRetryTextures]=useState<(()=>void)|null>(null);
  const [staticMode,setStaticMode] = useState(false);
  const [attempt,setAttempt] = useState(0);
  const [view,setView] = useState<ViewMode>('walk');
@@ -161,7 +162,7 @@ export default function Experience({ initialLocale }: { initialLocale: Locale })
      if(disposed || !mount.current){finishStartup('cancelled');return;}
      if(attempt===0)setRenderSettings(defaultRenderSettings(matchMedia(MOBILE_SCENE_QUERY).matches));
      finishStage=beginPhase('startup.create-scene',{attempt});
-     const scene=await createScene(mount.current,{onStage:showStage,onPanorama:(value)=>{if(!disposed){requestedPlace.current={...requestedPlace.current,panorama:value};setPanorama(value);if(!value)panoramaButton.current?.focus({preventScroll:true});}},onGust:(strength)=>{if(!disposed&&!failed)soundscape.current?.setGust(strength);},onRunoff:(flow)=>{if(disposed||failed)return;roofRunoff.current=flow;soundscape.current?.setRoofRunoff(flow);},onBearing:(value)=>{if(!disposed&&bearingLabel.current){const label=`${String(value).padStart(3,'0')}°`;if(bearingLabel.current.textContent!==label)bearingLabel.current.textContent=label;}},onFailure:()=>{if(!disposed){failed=true;clearTimeout(stageTimer);exitImmersive();finishStage?.('error',{reason:'webgl-context-lost'});finishStartup('error',{reason:'webgl-context-lost'});engine.current=null;finishSceneFeedback();resetRoof();soundRequest.current++;weatherRequest.current++;void soundscape.current?.setEnabled(false);setSoundEnabled(false);setSoundBusy(false);setWeatherBusy(false);setSettingsPanel(null);setReady(false);setError(true);setPanorama(false);setStaticMode(true);setFailure('stopped');}}},controller.signal);
+     const scene=await createScene(mount.current,{onStage:showStage,onTextureRetry:retry=>{if(!disposed&&!failed)setRetryTextures(()=>retry);},onPanorama:(value)=>{if(!disposed){requestedPlace.current={...requestedPlace.current,panorama:value};setPanorama(value);if(!value)panoramaButton.current?.focus({preventScroll:true});}},onGust:(strength)=>{if(!disposed&&!failed)soundscape.current?.setGust(strength);},onRunoff:(flow)=>{if(disposed||failed)return;roofRunoff.current=flow;soundscape.current?.setRoofRunoff(flow);},onBearing:(value)=>{if(!disposed&&bearingLabel.current){const label=`${String(value).padStart(3,'0')}°`;if(bearingLabel.current.textContent!==label)bearingLabel.current.textContent=label;}},onFailure:()=>{if(!disposed){failed=true;clearTimeout(stageTimer);exitImmersive();finishStage?.('error',{reason:'webgl-context-lost'});finishStartup('error',{reason:'webgl-context-lost'});engine.current=null;finishSceneFeedback();resetRoof();soundRequest.current++;weatherRequest.current++;void soundscape.current?.setEnabled(false);setSoundEnabled(false);setSoundBusy(false);setWeatherBusy(false);setSettingsPanel(null);setReady(false);setError(true);setPanorama(false);setStaticMode(true);setFailure('stopped');}}},controller.signal);
      finishStage(disposed?'cancelled':failed?'error':'success');
      if(disposed||failed){finishStartup(disposed?'cancelled':'error');scene.dispose();return;}
      const destination=resolvePlace(new URLSearchParams(location.search).get('place'));
@@ -437,8 +438,9 @@ export default function Experience({ initialLocale }: { initialLocale: Locale })
   </header>
   {soundError&&settingsPanel===null&&<output className="sound-message">{t.ui.soundRetryHint}</output>}
   {weatherError&&!soundError&&settingsPanel===null&&<output className="sound-message weather-message"><span>{t.ui.rainFailure}</span><Button variant="ghost" onClick={()=>chooseWeather(weather)}>{t.ui.retryRain}</Button></output>}
-  {(staticMode || reduced) && <output className="mode-message">{staticMode?t.ui.still: t.ui.reducedMotion}</output>}
-  {error&&<div className="scene-error" role="alert"><p>{t.failures[failure]}</p><Button className="control-button" onClick={()=>{setEntryStage('entering');setReady(false);setError(false);setStaticMode(false);setAttempt(attempt+1);}}><RotateCcw size={14}/>{t.ui.reload}</Button></div>}
+  {ready&&!staticMode&&retryTextures?<button type="button" className="mode-message texture-retry" data-retry-textures onClick={retryTextures}>{t.ui.retryTextures}</button>:
+  (staticMode || reduced) && <output className="mode-message">{staticMode?t.ui.still: t.ui.reducedMotion}</output>}
+  {error&&<div className="scene-error" role="alert"><p>{t.failures[failure]}</p><Button className="control-button" onClick={()=>{setEntryStage('entering');setReady(false);setError(false);setStaticMode(false);setRetryTextures(null);setAttempt(attempt+1);}}><RotateCcw size={14}/>{t.ui.reload}</Button></div>}
   {view==='porch'&&<main id="porch" className="porch-story" aria-label={t.ui.porchView}><StoryCopy story={t.porch[timeOfDay]}/></main>}
   {view==='moon'&&<main className="porch-story moon-story" aria-label={t.ui.moon}><StoryCopy story={t.moon}/></main>}
   {view==='breeze'&&<main className="porch-story breeze-story" aria-label={t.ui.breeze}><StoryCopy story={weather.autumn?t.autumn:t.breeze}/></main>}

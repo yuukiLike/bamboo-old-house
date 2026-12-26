@@ -156,6 +156,7 @@ export const en = {
     "enableSound": "Turn sound on",
     "cancelSound": "Cancel loading nature sounds",
     "disableAmbience": "Turn sound off",
+    "retryTextures": "Retry high-resolution textures",
     "retryAmbience": "Retry sound",
     "enableAmbience": "Turn sound on",
     "listening": "Sound on",

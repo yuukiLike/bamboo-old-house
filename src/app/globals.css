@@ -76,6 +76,7 @@ h1,h2 { font-family:'Songti SC','STSong','Noto Serif CJK SC',serif; font-size:44
 .is-busy .site-footer,.is-busy .panorama-info { opacity:0; pointer-events:none; }
 @keyframes loading-turn { to { transform:rotate(360deg); } }
 @keyframes scene-copy-arrival { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+.texture-retry { color:white; cursor:pointer; border:1px solid #ffffff70; min-height:44px; }
 .mode-message { position:fixed; z-index:7; top:96px; right:48px; font-size:14px; padding:8px 12px; background:#10291bc0; border:1px solid #c0d1a73a; }
 .skip-link { position:fixed; top:-100px; left:30px; z-index:30; padding:15px; background:#173526; }
 .skip-link:focus { top:10px; }

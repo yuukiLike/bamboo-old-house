@@ -156,6 +156,7 @@ export const ja = {
     "enableSound": "音をオンにする",
     "cancelSound": "自然の音の読み込みを中止",
     "disableAmbience": "音をオフにする",
+    "retryTextures": "高精細テクスチャを再読み込み",
     "retryAmbience": "音声を再読み込み",
     "enableAmbience": "音をオンにする",
     "listening": "再生中",

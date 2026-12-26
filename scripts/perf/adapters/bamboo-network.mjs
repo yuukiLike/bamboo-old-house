@@ -12,10 +12,32 @@ const adapter = {
     '.experience[data-entering="false"]:not(.is-static) .yard-toggle:not(:disabled)',
   posterSelector: '.fallback-view',
   isReady: bamboo.isReady,
-  readMetadata: () => ({
-    build: window.__BAMBOO__?.build,
-    quality: window.__BAMBOO__?.quality,
-  }),
+  // Older builds never expose a texture stage. A degraded result is terminal
+  // too, so the collector can record the failure without waiting for timeout.
+  isDetailSettled: () => {
+    const state = window.__BAMBOO_TEXTURES__;
+    return state
+      ? state.status !== 'loading'
+      : !window.__BAMBOO_DETAILS__?.packs?.length;
+  },
+  readMetadata: () => {
+    const state = window.__BAMBOO_TEXTURES__;
+    const packs = window.__BAMBOO_DETAILS__?.packs;
+    return {
+      build: window.__BAMBOO__?.build,
+      quality: window.__BAMBOO__?.quality,
+      ...(state && {
+        textures: {
+          status: state.status,
+          total: state.total,
+          loaded: state.loaded,
+          failed: state.failed,
+          fullMs: state.fullMs,
+          urls: packs?.map((pack) => pack.url) ?? [],
+        },
+      }),
+    };
+  },
 };
 
 export default adapter;

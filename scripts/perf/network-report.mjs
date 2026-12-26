@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createHistoryView } from './network-history-view.mjs';
+import { performanceHistory } from './network-history.mjs';
 import { releaseEstimates } from './network-estimate.mjs';
 import { CACHE_LABELS } from '../../tools/scene-perf/core/resource-cache.mjs';
 
@@ -21,6 +23,15 @@ const metrics = [
   ['afterModelsMs', '模型下载后至就绪'],
   ['modelTransferBytes', '模型传输量'],
 ];
+const progressiveMetrics = [
+  ...metrics.slice(0, -1),
+  ['modelTransferBytes', '基础模型传输量'],
+  ['fullMs', '完整画质首帧'],
+  ['detailTransferBytes', '高清包传输量'],
+  ['totalModelTransferBytes', '模型合计传输量'],
+];
+const metricsFor = (runs) =>
+  runs.some((r) => r.textureStatus) ? progressiveMetrics : metrics;
 const escape = (value) =>
   String(value ?? '—').replace(
     /[&<>"']/g,
@@ -60,7 +71,7 @@ function compare(report) {
     (group, index) =>
       `<th scope="col">${scenarios[keys[index]]}<small>成功 ${group.length} / ${escape(report.iterations)}</small></th>`,
   );
-  const rows = metrics.map(([field, label]) => {
+  const rows = metricsFor(report.runs).map(([field, label]) => {
     const cells = groups.map((group) => {
       const values = group
         .map((run) => run[field])
@@ -70,7 +81,7 @@ function compare(report) {
       if (!n) return '<td>—</td>';
       const median =
         (values[Math.floor(n / 2)] + values[Math.floor((n - 1) / 2)]) / 2;
-      const format = field === 'modelTransferBytes' ? bytes : ms;
+      const format = field.endsWith('Bytes') ? bytes : ms;
       return `<td>${format(median)}${n < group.length ? `<small>仅 ${n} 轮</small>` : ''}</td>`;
     });
     return `<tr><th scope="row">${label}</th>${cells.join('')}</tr>`;
@@ -134,9 +145,9 @@ function visit(run) {
       (!capture.available || capture.disconnected || capture.truncated) &&
       'CDP 证据不完整',
   ].filter(Boolean);
-  const timings = metrics.map(
+  const timings = metricsFor([run]).map(
     ([field, label]) =>
-      `<span>${label} <b>${field === 'modelTransferBytes' ? bytes(run[field]) : ms(run[field])}</b></span>`,
+      `<span>${label} <b>${field.endsWith('Bytes') ? bytes(run[field]) : ms(run[field])}</b></span>`,
   );
   return `<details class="visit"><summary>第 ${escape(run.iteration)} 轮　${escape(scenarios[run.scenario])}　
     ${run.error ? '<strong class="warning">失败</strong>' : `就绪 ${ms(run.readyMs)} · 模型 ${bytes(run.modelTransferBytes)}`}
@@ -146,6 +157,7 @@ function visit(run) {
   <p>${escape(run.build)} · ${escape(run.quality)} · 重定向 ${ms(run.redirectMs)} · DNS ${ms(run.dnsMs)} · TCP ${ms(run.tcpMs)} · TLS ${ms(run.tlsMs)}</p>
   ${run.finalUrl ? `<p>到达 ${escape(run.finalUrl)}　来源域 ${escape(run.referrer)}</p>` : ''}
   <div class="timings">${timings.join('')}</div>
+  ${run.textureStatus ? `<p>画质状态 ${escape(run.textureStatus)} · 已加载 ${escape(run.textureLoaded)} / ${escape(run.textureTotal)} · 失败 ${escape(run.textureFailed)} · 高清包 ${escape(run.detailPacks)} 个 · 缺少成功响应 ${escape(run.detailMissing)} 个 · 重试 ${escape(run.detailRetries)} 次</p>` : ''}
   <p>模型请求　${
     Object.entries(CACHE_LABELS)
       .filter(([key]) => counts?.[key] > 0)
@@ -165,11 +177,10 @@ const css = readFileSync(
   new URL('./network-page.css', import.meta.url),
   'utf8',
 );
-const script = readFileSync(
+const viewer = readFileSync(
   new URL('./network-page.js', import.meta.url),
   'utf8',
 );
-const digest = createHash('sha256').update(script).digest('base64');
 
 function details(report, index) {
   const source =
@@ -190,6 +201,10 @@ function details(report, index) {
 
 // Bind the executable script to its hash. All captured values are inert text.
 export function renderNetworkDashboard(reports, { published = false } = {}) {
+  const script = reports.single
+    ? viewer
+    : viewer.replace('/* HISTORY_VIEW */', () => createHistoryView.toString());
+  const digest = createHash('sha256').update(script).digest('base64');
   // Pages may inject the site's existing beacon with or without a version
   // suffix. Do not add it here or allow it in offline reports.
   const analytics = published
@@ -209,7 +224,7 @@ export function renderNetworkDashboard(reports, { published = false } = {}) {
   </dialog>
   <noscript><style>dialog:not([open]){display:block;position:static;width:100%;max-height:none} .modal-head{display:none}</style></noscript>
   <template id="dataset">${escape(JSON.stringify(reports))}</template>
-  ${reports.single ? '' : `<template id="estimates">${escape(JSON.stringify(releaseEstimates))}</template>`}
+  ${reports.single ? '' : `<template id="history">${escape(JSON.stringify(performanceHistory()))}</template><template id="estimates">${escape(JSON.stringify(releaseEstimates))}</template>`}
   <script>${script}</script></body></html>`;
 }
 

@@ -154,6 +154,7 @@ export const zh = {
     "enableSound": "开启声音",
     "cancelSound": "取消载入自然声",
     "disableAmbience": "关闭环境声音",
+    "retryTextures": "重试加载高清纹理",
     "retryAmbience": "重试环境声音",
     "enableAmbience": "开启环境声音",
     "listening": "正在聆听",

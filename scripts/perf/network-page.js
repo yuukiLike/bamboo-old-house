@@ -1,5 +1,5 @@
 // Self-contained viewer. The report generator hashes this source for the CSP.
-(() => {
+((createHistoryView) => {
   const $ = (selector) => document.querySelector(selector);
   const reports = JSON.parse($('#dataset').content.textContent);
   const ids = Object.keys(reports);
@@ -11,7 +11,7 @@
   const hasAfter = Boolean(reports['home-after']);
   const extra = {
     ...(reports['gallery-after']
-      ? { 'gallery-after': '新版线上 · 画廊返回' }
+      ? { 'gallery-after': '分片压缩版线上 · 画廊返回' }
       : {}),
     'gallery-live': '旧版线上 · 画廊返回',
     'live-testing': '旧版线上 · 无痕窗口',
@@ -19,14 +19,19 @@
     'gallery-mobile': '本机 Workers · 画廊返回',
     'final-visit': '本机 Vite · 画廊返回',
   };
-  const modes = { live: '上线对比', compare: '本机对比', more: '专项测试' };
+  const modes = {
+    history: '优化历程',
+    live: '上线对比',
+    compare: '本机对比',
+    more: '专项测试',
+  };
   const scenarios = {
     direct: '直接打开',
     link: '跨页进入',
     revisit: '再次进入',
   };
   const state = {
-    mode: portfolio ? 'live' : 'single',
+    mode: portfolio ? 'history' : 'single',
     extra: Object.keys(extra)[0],
     scenario: 'link',
     round: 0,
@@ -108,6 +113,30 @@
       )
       .join('')}</select>${icon('chevron', 14)}</label>`;
 
+  const versions = portfolio
+    ? JSON.parse($('#history').content.textContent)
+    : null;
+  const historyView = portfolio
+    ? createHistoryView(
+        versions,
+        {
+          esc,
+          icon,
+          button,
+          select,
+          time,
+          size,
+          unit,
+          percent,
+          scenarios,
+        },
+        published
+          ? matchMedia('(max-width: 768px)').matches
+            ? 'mobile'
+            : 'desktop'
+          : '',
+      )
+    : null;
   // Compute independent medians for the headline figures. For time-series
   // views choose an actual run, never a synthetic series of median endpoints.
   function series(id, scenario, label, round = state.round) {
@@ -139,6 +168,7 @@
       id,
       report,
       label,
+      all,
       median,
       run: closest,
       resources,
@@ -201,7 +231,37 @@
     ['firstModelMs', '首个模型请求', 'start', time],
     ['modelSpanMs', '模型请求跨度', 'network', time],
   ];
+  function textureSummary({ all, median }) {
+    const statuses = [
+      ['ready', '高清就绪'],
+      ['original', '原始模型'],
+      ['degraded', '画质降级'],
+      ['loading', '加载未完成'],
+      ['unknown', '状态未知'],
+    ]
+      .map(([status, label]) => {
+        const n = all.filter((r) => r.textureStatus === status).length;
+        if (!n) return '';
+        const warning = status !== 'ready' && status !== 'original';
+        return `<span class="${warning ? 'warning' : ''}">${label}${all.length > 1 ? ' ' + n + ' 轮' : ''}</span>`;
+      })
+      .join('');
+    if (!statuses) return '';
+    return `<section class="panel texture-summary" aria-live="polite">
+      <div><h3>${scenarios[state.scenario]} · 画质状态</h3>${statuses}</div>
+      <div><h3>完整画质首帧</h3><b>${time(median('fullMs'))}</b></div>
+      <div><h3>高清包传输量</h3><b>${size(median('detailTransferBytes'))}</b></div>
+      <div><h3>模型合计传输量</h3><b>${size(median('totalModelTransferBytes'))}</b></div>
+      <p class="caption">完整画质计至原图替换后首次提交绘制。模型合计含基础模型、高清包及重试。下方图表展示基础模型。</p>
+    </section>`;
+  }
   function metric([key, label, symbol, format], sets) {
+    if (
+      !portfolio &&
+      key === 'modelTransferBytes' &&
+      sets[0].all.some((r) => r.textureStatus)
+    )
+      label = '基础模型传输量';
     const [a, b] = sets.map((s) => s.median(key));
     const delta = valid(a) && b > 0 ? ((a - b) / b) * 100 : null;
     const compact = delta > 100 || b === 0;
@@ -265,8 +325,8 @@
       <div class="release-heading"><h2>从${scenarios[scenario]}到控件可用</h2><span>${comparison}</span></div>
       <div class="release-cards">
       ${card('baseline', '旧版线上实测', stamp(baseline), beforeMs, baseline.median('modelTransferBytes'))}
-      ${card('expected', '新版上线预估', '发布前推算', expectedMs, forecast.modelTransferBytes)}
-      ${card('observed', '新版上线后实测', after ? stamp(after) : '尚无数据', afterMs, after?.median('modelTransferBytes'))}
+      ${card('expected', '分片版上线预估', '发布前推算', expectedMs, forecast.modelTransferBytes)}
+      ${card('observed', '分片版上线后实测', after ? stamp(after) : '尚无数据', afterMs, after?.median('modelTransferBytes'))}
       </div>
       <details class="method"><summary>${icon('info', 15)}${warm ? '按复访缓存全部命中估算' : '仅按模型加载阶段的改善估算'} <span>估算依据 ${icon('chevron', 14)}</span></summary>
         <p>${method}</p><p>估算以旧版线上三轮中位数和本机新旧版对照为依据。模型传输量采用本机新版的测量值。实际表现受网络、设备和缓存状态影响。</p>
@@ -274,6 +334,19 @@
     </section>
     <div class="trace-head"><h2>${hasAfter ? '新旧版线上实测详情' : '旧版线上实测详情'}</h2>
       ${select('round', '实测详情轮次', { ...rounds, 0: '中位数对应轮次' }, state.round)}</div>`;
+  }
+
+  function masthead(source) {
+    return `<header><div class="wrap head">
+      <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><path d="M2 27 8 9h5L7 27zm8 0L18 3h5l-8 24zm8 0 5-15h5l-5 15z"/><path d="M4 6Q13 0 15 4 12 9 4 6Z"/></g></svg>${source}</div>
+      ${
+        portfolio
+          ? `<nav>${Object.entries(modes)
+              .map(([k, v]) => button('mode', k, v, k === state.mode))
+              .join('')}</nav>`
+          : ''
+      }
+      <div class="actions">${published ? `<a class="live-panel-link" href="/cn?perf=1&amp;perfUI=1" title="打开 3D 场景，查看当前设备的实时性能">实时面板${icon('up', 15)}</a>` : ''}<button data-action="notes" aria-label="测量说明" title="测量说明" class="icon-button">${icon('info', 18)}</button><button data-action="export" class="outline" aria-label="导出数据">${icon('export')}<span>导出数据</span></button></div></div></header>`;
   }
 
   function heading({ report, pair, labels, sets }) {
@@ -305,20 +378,13 @@
     const warnings = sets
       .filter((s) => s.good < s.total)
       .map((s) => `${s.label} 成功 ${s.good} / ${s.total}`);
-    return `<header><div class="wrap head">
-      <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><path d="M2 27 8 9h5L7 27zm8 0L18 3h5l-8 24zm8 0 5-15h5l-5 15z"/><path d="M4 6Q13 0 15 4 12 9 4 6Z"/></g></svg>${source}</div>
-      ${
-        portfolio
-          ? `<nav>${Object.entries(modes)
-              .map(([k, v]) => button('mode', k, v, k === state.mode))
-              .join('')}</nav>`
-          : ''
-      }
-      <div class="actions">${published ? `<a class="live-panel-link" href="/cn?perf=1&amp;perfUI=1" title="打开 3D 场景，查看当前设备的实时性能">实时面板${icon('up', 15)}</a>` : ''}<button data-action="notes" aria-label="测量说明" title="测量说明" class="icon-button">${icon('info', 18)}</button><button data-action="export" class="outline" aria-label="导出数据">${icon('export')}<span>导出数据</span></button></div></div></header>
+    return (
+      masthead(source) +
+      `
       <div class="wrap content">
-        <div class="intro"><div><h1>${live ? '3D 场景上线对比' : '3D 场景加载性能'}</h1><div class="meta">
+        <div class="intro"><div><h1>${live ? '分片压缩 · 上线对比' : pair ? '分片压缩 · 本机对比' : '3D 场景加载性能'}</h1><div class="meta">
           <span>${icon(pair ? 'network' : 'globe', 15)}${origin}</span>
-          ${published && live ? `<span>${icon('date', 15)}${esc(reports['home-after'].createdAt.slice(0, 10))} 测试快照</span>` : ''}
+          ${published && live ? `<span>${icon('date', 15)}${esc(reports['home-after'].createdAt.slice(0, 10))} 分片压缩版测试快照</span>` : ''}
           <span>${icon(report.profile === 'mobile' ? 'mobile' : 'desktop', 15)}${report.profile === 'mobile' ? '手机模拟' : '桌面端'}</span>
           <span>${icon('wifi', 15)}${network}</span><span>${live ? icon('bars', 15) + '3 轮中位数' : icon('date', 15) + date}</span>
         </div></div>
@@ -328,7 +394,8 @@
           ${!live && report.iterations > 1 ? select('round', '选择轮次', rounds, state.round) : ''}
         </div></div>
         ${warnings.length ? `<button data-action="records" class="warning">${esc(warnings.join(' · '))}，查看缺失和失败记录 ${icon('arrow')}</button>` : ''}
-        ${live ? releaseComparison(rounds) : `<div class="metrics" aria-live="polite">${kpis.map((metricData) => metric(metricData, sets)).join('')}</div>`}`;
+        ${live ? releaseComparison(rounds) : `<div class="metrics" aria-live="polite">${kpis.map((metricData) => metric(metricData, sets)).join('')}</div>`}`
+    );
   }
   const phases = ['模型请求前', '模型加载', '解析与场景准备', '画面淡入'];
   function phaseSummary(sets, index) {
@@ -676,6 +743,10 @@
   function render() {
     stop();
     progress = 0;
+    if (state.mode === 'history') {
+      $('#dashboard').innerHTML = masthead('四时竹声') + historyView.render();
+      return;
+    }
     const view = getView();
     const { sets, pair } = view;
     const note = pair
@@ -687,6 +758,7 @@
         : null;
     $('#dashboard').innerHTML =
       heading(view) +
+      (portfolio ? '' : textureSummary(sets[0])) +
       `
       <div class="charts">
         <section class="panel curve">
@@ -706,6 +778,15 @@
   }
 
   function openDialog(notes) {
+    if (state.mode === 'history') {
+      $('#dialog-title').textContent = '测量说明';
+      $('#notes').hidden = false;
+      $('#records').hidden = true;
+      $('#notes').innerHTML = historyView.notes;
+      $('#inspector').showModal();
+      $('#inspector').scrollTop = 0;
+      return;
+    }
     const { sets, pair, report } = getView();
     $('#dialog-title').textContent = notes ? '测量说明' : '测量详情';
     $('#notes').hidden = !notes;
@@ -714,7 +795,7 @@
       $('#notes').innerHTML =
         `<h2>测试条件</h2><p>${pair ? '两版均在本机生产预览中限速，用相同的浏览器和默认画质测试。上线前后的表现请看「上线对比」。' : esc(report.url) + ' · ' + esc(report.createdAt)} 每次从目标页导航开始计时，未包含来源应用打开浏览器的时间。</p>
       <p>${report.flow === 'direct' ? '' : report.source === 'synthetic' ? '跨页进入使用另一站点的模拟来源页，点击真实链接。' : report.source ? '来源页为 ' + esc(report.source) + '。' : ''}${report.flow === 'direct' ? '' : '再次进入与上一次跨页点击共用浏览器配置。'}${report.profile === 'mobile' ? '手机模拟仅调整视口、触摸和像素比。' : ''}</p>
-      ${state.mode === 'live' ? `<h2>上线对比</h2><p>旧版线上实测来自本次优化发布前的正式站。新版预估采用旧版实测和本机新旧两版的对照数据，始终使用三轮中位数。${hasAfter ? '新版上线后实测为核对过模型版本的正式站采集。' : '尚未收录新版上线后的正式站数据。'} 下方的轮次选择和曲线只展示实测记录。</p>` : ''}
+      ${state.mode === 'live' ? `<h2>上线对比</h2><p>本页对比的是模型分片压缩前后两次发布，不包含后续渐进贴图测试。旧版线上实测来自分片发布前的正式站。新版预估采用旧版实测和本机新旧两版的对照数据，始终使用三轮中位数。${hasAfter ? '新版上线后实测为核对过模型版本的正式站采集。' : '尚未收录新版上线后的正式站数据。'} 下方的轮次选择和曲线只展示实测记录。</p>` : ''}
       <h2>如何读图</h2>
       <p>各指标独立计算成功样本的中位数。曲线、构成和阶段图使用控件可用时间最接近中位数的真实轮次。切换轮次可以查看单次波动。箭头表示相对下方参照值的变化，增幅超过 100% 或参照值为零时显示增加的秒数或流量。</p>
       <p>模型响应全部结束后，浏览器还需要处理场景。控件可用记录操作界面出现的时刻，场景就绪还包括画面淡入。</p>
@@ -737,9 +818,10 @@
   }
 
   function download() {
-    const selected = Object.fromEntries(
-      getView().sets.map((s) => [s.id, s.report]),
-    );
+    const selected =
+      state.mode === 'history'
+        ? { versions }
+        : Object.fromEntries(getView().sets.map((s) => [s.id, s.report]));
     if (state.mode === 'live') {
       selected.estimates = estimates;
       selected['home-after'] ??= null;
@@ -800,7 +882,9 @@
       state.version = Number(value);
       $('#composition').innerHTML = ring(getView().sets);
     } else {
-      if (action === 'mode') {
+      if (action === 'history-scenario') {
+        historyView.update(action, value);
+      } else if (action === 'mode') {
         state.mode = value;
         state.scenario = 'link';
         state.round = 0;
@@ -817,7 +901,9 @@
   });
   $('#dashboard').addEventListener('change', (e) => {
     const { field } = e.target.dataset;
-    if (field === 'extra') {
+    if (field?.startsWith('history-')) {
+      historyView.update(field, e.target.value);
+    } else if (field === 'extra') {
       state.extra = e.target.value;
       state.round = 0;
     } else state.round = Number(e.target.value);
@@ -825,6 +911,8 @@
     render();
     $(`[data-field="${field}"]`)?.focus({ preventScroll: true });
   });
-  window.addEventListener('resize', () => plot(getView().sets));
+  window.addEventListener('resize', () => {
+    if (state.mode !== 'history') plot(getView().sets);
+  });
   render();
-})();
+})(/* HISTORY_VIEW */);

@@ -1,0 +1,193 @@
+[
+  {
+    "id": "original",
+    "label": "原始版",
+    "change": "包含库湾的七组模型，进入时加载完整 GLB。",
+    "revision": "31ea985",
+    "signature": "58a17c22a3699fbb7efa47860caf4cf6fd801106890d6467bab99494196817e6",
+    "legacy": [
+      "before-20",
+      "home-disk",
+      "gallery-live"
+    ],
+    "captures": [
+      {
+        "createdAt": "2026-12-26T16:31:22.378Z",
+        "profile": "mobile",
+        "mbps": 8,
+        "latencyMs": 130,
+        "browser": "158.0.8127.18",
+        "online": false,
+        "gallery": false,
+        "houseBytes": 25873476,
+        "samples": [
+          [1, "link", 43895.1, 44918.7, null, 38267224, 0],
+          [1, "revisit", 4409.6, 5419, null, 2100, 0],
+          [2, "link", 43866.8, 44880.5, null, 38267224, 0],
+          [2, "revisit", 4040.1, 5055.1, null, 2100, 0],
+          [3, "link", 43830.1, 44841.6, null, 38267224, 0],
+          [3, "revisit", 4002.9, 5015.4, null, 2100, 0]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "gzip",
+    "label": "分片压缩",
+    "change": "逐片 gzip 压缩，按内容缓存，提前请求建筑首片。保留首次测量和 c43ad8d 复测。",
+    "revision": "02a28fc",
+    "signature": "a6ed58b753085a2b7808519318e085ed2778b6410c3308fff005d166c45f2aab",
+    "legacy": [
+      "after-20",
+      "home-after",
+      "gallery-after"
+    ],
+    "captures": [
+      {
+        "createdAt": "2026-12-26T16:09:42.319Z",
+        "profile": "desktop",
+        "mbps": 20,
+        "latencyMs": 80,
+        "browser": "158.0.8127.18",
+        "online": false,
+        "gallery": false,
+        "houseBytes": 20446782,
+        "samples": [
+          [1, "link", 15400.3, 16419.1, null, 27423643, 0],
+          [1, "revisit", 4037.4, 5050.5, null, 0, 0],
+          [2, "link", 15347.3, 16362.7, null, 27423643, 0],
+          [2, "revisit", 4087.5, 5103.2, null, 0, 0],
+          [3, "link", 15284.5, 16303.3, null, 27423643, 0],
+          [3, "revisit", 4042.5, 5056.4, null, 0, 0]
+        ]
+      },
+      {
+        "createdAt": "2026-12-26T16:20:05.352Z",
+        "profile": "mobile",
+        "mbps": 8,
+        "latencyMs": 130,
+        "browser": "158.0.8127.18",
+        "online": false,
+        "gallery": false,
+        "houseBytes": 20446782,
+        "samples": [
+          [1, "link", 32795.2, 33811.8, null, 27423643, 0],
+          [1, "revisit", 4321.1, 5333.8, null, 0, 0]
+        ]
+      },
+      {
+        "createdAt": "2026-12-26T16:33:55.619Z",
+        "profile": "mobile",
+        "mbps": 8,
+        "latencyMs": 130,
+        "browser": "158.0.8127.18",
+        "online": false,
+        "gallery": false,
+        "houseBytes": 20446782,
+        "samples": [
+          [1, "link", 32578.5, 33593.9, null, 27423643, 0],
+          [1, "revisit", 3988.4, 5001.3, null, 0, 0],
+          [2, "link", 32542.2, 33558.2, null, 27423643, 0],
+          [2, "revisit", 4045.2, 5056.8, null, 0, 0],
+          [3, "link", 32702.7, 33719.9, null, 27423643, 0],
+          [3, "revisit", 4140.4, 5152.1, null, 0, 0]
+        ]
+      },
+      {
+        "createdAt": "2026-12-26T16:47:43.476Z",
+        "profile": "mobile",
+        "mbps": 0,
+        "latencyMs": 0,
+        "browser": "158.0.8127.18",
+        "online": true,
+        "gallery": false,
+        "houseBytes": 20446782,
+        "samples": [
+          [1, "link", 17943.4, 18961.2, null, 27423643, 0],
+          [1, "revisit", 4420.4, 5433, null, 0, 0],
+          [2, "link", 27065, 28081.2, null, 27423643, 0],
+          [2, "revisit", 4127.3, 5140.3, null, 0, 0],
+          [3, "link", 29012.8, 30029.6, null, 27423643, 0],
+          [3, "revisit", 4689.5, 5700.8, null, 0, 0]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "progressive",
+    "label": "渐进贴图",
+    "change": "保留全部几何，先用小图进入场景，再分四包补齐原图。",
+    "revision": "ebca9ed91366",
+    "signature": "1439d206c8406148231a6be5dd373ba58806184e4167f42bc59efb19ec48e306",
+    "captures": [
+      {
+        "createdAt": "2026-12-26T16:24:14.663Z",
+        "profile": "desktop",
+        "mbps": 20,
+        "latencyMs": 80,
+        "browser": "158.0.8127.18",
+        "online": false,
+        "gallery": false,
+        "houseBytes": 8580722,
+        "samples": [
+          [1, "link", 10425.2, 11433.8, 13822.4, 15556383, 12895828],
+          [1, "revisit", 4348.3, 5386, 4933.3, 0, 0],
+          [2, "link", 10447.8, 11471.8, 13882.9, 15556383, 12895828],
+          [2, "revisit", 4376.7, 5452.4, 4999.9, 0, 0],
+          [3, "link", 10814.6, 11834.7, 14232.6, 15556383, 12895828],
+          [3, "revisit", 4113.9, 5100.7, 4749.2, 0, 0]
+        ]
+      },
+      {
+        "createdAt": "2026-12-26T16:25:14.952Z",
+        "profile": "mobile",
+        "mbps": 8,
+        "latencyMs": 130,
+        "browser": "158.0.8127.18",
+        "online": false,
+        "gallery": false,
+        "houseBytes": 8580722,
+        "samples": [
+          [1, "link", 20418, 21424.9, 31163.1, 15556383, 12895828],
+          [1, "revisit", 3622, 4644.1, 4568, 0, 0]
+        ]
+      },
+      {
+        "createdAt": "2026-12-26T16:35:54.125Z",
+        "profile": "mobile",
+        "mbps": 8,
+        "latencyMs": 130,
+        "browser": "158.0.8127.18",
+        "online": false,
+        "gallery": false,
+        "houseBytes": 8580722,
+        "samples": [
+          [1, "link", 20404, 21411.1, 31248.2, 15556383, 12895828],
+          [1, "revisit", 3819.8, 4878.4, 4800.1, 0, 0],
+          [2, "link", 20588.1, 21596, 31299.8, 15556383, 12895828],
+          [2, "revisit", 4244.1, 5307.5, 5298.4, 0, 0],
+          [3, "link", 20476.5, 21483.2, 31148.1, 15556383, 12895828],
+          [3, "revisit", 3628.7, 4630.2, 4550.7, 0, 0]
+        ]
+      },
+      {
+        "createdAt": "2026-12-26T16:42:16.072Z",
+        "profile": "mobile",
+        "mbps": 20,
+        "latencyMs": 80,
+        "browser": "158.0.8127.18",
+        "online": false,
+        "gallery": false,
+        "houseBytes": 8580722,
+        "samples": [
+          [1, "link", 10334.8, 11341.8, 14081.3, 15556383, 12895828],
+          [1, "revisit", 3589.5, 4607.3, 4565.8, 0, 0],
+          [2, "link", 10449.7, 11454.1, 14250.8, 15556383, 12895828],
+          [2, "revisit", 4119.3, 5132.6, 5115.8, 0, 0],
+          [3, "link", 10571, 11575.9, 14398.6, 15556383, 12895828],
+          [3, "revisit", 3735.4, 4751.7, 4699.8, 0, 0]
+        ]
+      }
+    ]
+  }
+]

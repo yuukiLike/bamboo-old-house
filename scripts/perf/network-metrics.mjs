@@ -132,6 +132,64 @@ function describe(
   return { row, cache };
 }
 
+// Only manifest-declared packs count toward the final model. Keep every
+// transfer attempt, but a single successful response per pack is sufficient.
+function textureMetrics(textures, entries, pageUrl, modelTransferBytes) {
+  if (!textures) return {};
+  const { status, total, loaded, failed, fullMs, urls } = textures;
+  const original = status === 'original';
+  const expected = new Set();
+  if (!original) {
+    for (const name of urls) {
+      const url = new URL(name, pageUrl);
+      expected.add(url.origin + url.pathname);
+    }
+  }
+  const seen = new Set();
+  const complete = new Set();
+  const packs = entries.filter(({ row }) => {
+    const key = (row.assetOrigin ?? pageUrl.origin) + row.path;
+    if (!expected.has(key) || row.model) return false;
+    seen.add(key);
+    if (!row.failed && !row.incomplete) complete.add(key);
+    return true;
+  });
+  const detailCache = summarizeResourceCache(packs);
+  const detailMissing = expected.size - complete.size;
+  const detailTransferBytes = original
+    ? 0
+    : expected.size &&
+        !detailMissing &&
+        detailCache.transferKnownCount === packs.length
+      ? detailCache.transferBytes
+      : null;
+  return {
+    textureStatus: ['ready', 'loading', 'degraded', 'original'].includes(status)
+      ? status
+      : 'unknown',
+    textureTotal: value(total),
+    textureLoaded: value(loaded),
+    textureFailed: value(failed),
+    fullMs:
+      status === 'ready' &&
+      total > 0 &&
+      total === expected.size &&
+      loaded === total &&
+      failed === 0
+        ? value(fullMs)
+        : null,
+    detailPacks: expected.size,
+    detailMissing,
+    detailRetries: packs.length - seen.size,
+    detailCache,
+    detailTransferBytes,
+    totalModelTransferBytes:
+      modelTransferBytes !== null && detailTransferBytes !== null
+        ? modelTransferBytes + detailTransferBytes
+        : null,
+  };
+}
+
 /** @param {{requiredModels: string[], lodName: string | null, modelPath: RegExp, assetOrigins?: string[]}} assets */
 export function summarizeEntry(snapshot, assets) {
   const { requiredModels, lodName, modelPath, assetOrigins = [] } = assets;
@@ -201,6 +259,10 @@ export function summarizeEntry(snapshot, assets) {
     successful.every(({ row }) => row.durationMs !== null)
       ? Math.max(...successful.map(({ row }) => row.endMs))
       : null;
+  const modelTransferBytes =
+    !modelsMissing.length && modelCache.transferKnownCount === models.length
+      ? modelCache.transferBytes
+      : null;
   const readyMs = value(snapshot.readyMs);
   const secure = nav?.secureConnectionStart;
   const connectionMs = elapsed(nav?.connectStart, nav?.connectEnd);
@@ -230,10 +292,8 @@ export function summarizeEntry(snapshot, assets) {
     lastModelMs,
     modelSpanMs: elapsed(firstModelMs, lastModelMs),
     afterModelsMs: elapsed(lastModelMs, readyMs),
-    modelTransferBytes:
-      !modelsMissing.length && modelCache.transferKnownCount === models.length
-        ? modelCache.transferBytes
-        : null,
+    modelTransferBytes,
+    ...textureMetrics(snapshot.textures, entries, pageUrl, modelTransferBytes),
     modelCache,
     modelsMissing,
     duplicateModels,

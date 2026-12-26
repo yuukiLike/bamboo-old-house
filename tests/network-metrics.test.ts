@@ -369,3 +369,122 @@ await test('only an explicit asset origin can supply third-party model evidence'
   assert.equal(summary.resources[0].assetOrigin, cdn);
   assert.doesNotMatch(JSON.stringify(summary), /secret/);
 });
+
+const packs = [
+  '/models/immutable/af7/detail-1.bin',
+  '/models/immutable/c06/detail-2.bin',
+];
+const textures = {
+  status: 'ready',
+  total: 2,
+  loaded: 2,
+  failed: 0,
+  fullMs: 2300,
+  urls: packs,
+};
+
+await test('a successful texture retry counts both transfers without changing the base model window', () => {
+  const resources = [
+    ...models,
+    { ...resource(packs[0], 400, 530), responseStatus: 503, transferSize: 350 },
+    resource(packs[0] + '?retry=secret', 640, 2000),
+    resource(packs[1], 420, 1600),
+    resource('/models/immutable/old/detail-1.bin'),
+    resource('https://other.test' + packs[0]),
+    resource('/models/architecture-lod.bin'),
+  ];
+  const summary = summarizeEntry({
+    pageUrl,
+    textures,
+    resources,
+    controlsMs: 370,
+    readyMs: 1400,
+  });
+  assert.equal(summary.modelSpanMs, 200);
+  assert.equal(summary.readyMs, 1400);
+  assert.equal(summary.controlsMs, 370);
+  assert.equal(summary.afterModelsMs, 1100);
+  assert.equal(summary.modelTransferBytes, 9100);
+  assert.equal(summary.detailTransferBytes, 2950);
+  assert.equal(summary.totalModelTransferBytes, 12050);
+  assert.equal(summary.detailRetries, 1);
+  assert.equal(summary.detailMissing, 0);
+  assert.equal(summary.detailCache?.total, 3);
+  assert.equal(summary.fullMs, 2300);
+  assert.equal(summary.textureStatus, 'ready');
+  assert.deepEqual(summary.duplicateModels, []);
+  assert.doesNotMatch(JSON.stringify(summary), /secret|other\.test/);
+  const legacy = summarizeEntry({ pageUrl, resources });
+  assert.equal('fullMs' in legacy, false);
+  assert.equal('textureStatus' in legacy, false);
+  assert.equal('detailTransferBytes' in legacy, false);
+});
+
+await test('revisits preserve zero transfers and can reach full quality before fade-in ends', () => {
+  const cached = summarizeEntry({
+    pageUrl,
+    textures: { ...textures, fullMs: 960 },
+    readyMs: 1030,
+    resources: [...models, ...packs.map((url) => resource(url))].map((r) => ({
+      ...r,
+      transferSize: 0,
+    })),
+  });
+  assert.equal(cached.detailCache?.counts.local, 2);
+  assert.equal(cached.detailTransferBytes, 0);
+  assert.equal(cached.totalModelTransferBytes, 0);
+  assert.equal(cached.fullMs, 960);
+  assert.equal(cached.readyMs, 1030);
+  const original = summarizeEntry({
+    pageUrl,
+    resources: models,
+    textures: {
+      ...textures,
+      status: 'original',
+      urls: [],
+      total: 0,
+      loaded: 0,
+      fullMs: null,
+    },
+  });
+  assert.equal(original.textureStatus, 'original');
+  assert.equal(original.fullMs, null);
+  assert.equal(original.detailTransferBytes, 0);
+  assert.equal(original.totalModelTransferBytes, original.modelTransferBytes);
+});
+
+await test('missing or failed textures and unknown transfers do not become cache hits or full-quality frames', () => {
+  const missing = summarizeEntry({
+    pageUrl,
+    textures: { ...textures, status: 'degraded', loaded: 1, failed: 1 },
+    resources: [
+      ...models,
+      resource(packs[0]),
+      { ...resource(packs[1]), responseStatus: 500 },
+    ],
+  });
+  assert.equal(missing.textureStatus, 'degraded');
+  assert.equal(missing.detailMissing, 1);
+  assert.equal(missing.detailTransferBytes, null);
+  assert.equal(missing.totalModelTransferBytes, null);
+  assert.equal(missing.fullMs, null);
+  const incomplete = summarizeEntry({
+    pageUrl,
+    textures: { ...textures, status: 'loading' },
+    resources: models,
+  });
+  assert.equal(incomplete.detailMissing, 2);
+  assert.equal(incomplete.fullMs, null);
+  const unknown = summarizeEntry({
+    pageUrl,
+    textures,
+    resources: [
+      ...models,
+      resource(packs[0]),
+      { ...resource(packs[1]), transferSize: null },
+    ],
+  });
+  assert.equal(unknown.detailMissing, 0);
+  assert.equal(unknown.detailTransferBytes, null);
+  assert.equal(unknown.totalModelTransferBytes, null);
+});

@@ -19,6 +19,7 @@ import { createVegetationVisibility } from './vegetation-visibility';
 import { ViewControls } from './view-controls';
 import { createInteriorContact } from './interior-contact';
 import { createHouseLod, loadHouseLod } from './house-lod';
+import { bindTextures, collectSources, prepareDetails } from './progressive-textures';
 import modelAssets from './model-assets.json';
 import { assembleModel, downloadModel } from './model-transport';
 import { createViewTransition } from './view-transition';
@@ -33,7 +34,7 @@ import { stabilizeHouseSurfaces } from './house-surfaces';
 import { BUILD_ID, PORCH_VIEW, MOON_VIEW, BREEZE_VIEW, WELL_RAIN_VIEW, ROOM_VIEWS, PLACE_VIEWS, groundHeight, pathClearance, treePositions, cameraProgress, followWalkProgress, positionPath, targetPath, type ViewMode, type TimeOfDay, type PlaceId } from './config';
 export type SceneStage = 'entering' | 'waking' | 'bamboo' | 'ground' | 'wind' | 'light';
 export interface SceneHandle { setDescription:(label:string)=>void; transition:ReturnType<typeof createViewTransition>;afterNextFrame:(complete:()=>void)=>()=>void;dispose:()=>void;setRenderSettings:(value:RenderSettings)=>void;setWeather:(value:WeatherSettings)=>void;setPaused:(value:boolean)=>void;reset:()=>void;setView:(view:ViewMode)=>void;setTimeOfDay:(value:TimeOfDay)=>void;setPanorama:(value:boolean)=>void;setPlace:(value:PlaceId)=>void; }
-interface Hooks {onFailure:()=>void;onPanorama:(value:boolean)=>void;onBearing:(value:number)=>void;onGust?:(strength:number)=>void;onRunoff?:(flow:number)=>void;onStage?:(label:SceneStage)=>void;}
+interface Hooks {onTextureRetry?:(retry:(()=>void)|null)=>void;onFailure:()=>void;onPanorama:(value:boolean)=>void;onBearing:(value:number)=>void;onGust?:(strength:number)=>void;onRunoff?:(flow:number)=>void;onStage?:(label:SceneStage)=>void;}
 interface Diagnostics {programs:number;cpuUpdateMs:number|null;cpuRenderSubmitMs:number|null;renderSettings:RenderSettings;directionalShadowRequests:number;startupMs:number;pixelRatio:number;windGust:number;weather:{wind:number;rain:number;wetness:number;mud:number;autumn:number};fallingLeaves:Record<string,number>;rainEffects:Record<string,unknown>;build:string;quality:string;gpu:string;viewport:number[];drawSize:number[];progress:number;camera:number[];target:number[];drawCalls:number;triangles:number;textures:number;geometries:number;frames:number[];windTime:number;paused:boolean;bambooCount:number;viewMode:ViewMode;place:PlaceId;timeOfDay:TimeOfDay;nightMix:number;dawnMix:number;duskMix:number;panorama:boolean;yaw:number;pitch:number;fov:number;getPoster:()=>string;reset:()=>void;}
 declare global { interface Window { __BAMBOO__?:Diagnostics; } }
 
@@ -136,6 +137,7 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
     }};
    });
   }
+  let houseSources=new Map<T.Source<unknown>,number>(),bitmap=false;
   const fetchModel=async(url:string,index:number)=>{
    let finish=beginPhase('model.download',{model:url,index});
    try {
@@ -145,7 +147,12 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
    const buffer=assembleModel(download);
    finish();
    finish=beginPhase('model.parse',{model:url,index});
-   const gltf=await loader.parseAsync(buffer,'/models/');if(disposed){disposeObjects(gltf.scene);releaseResources();throw new Error('SCENE_DISPOSED');}loadedGroups.push(gltf.scene);finish();return gltf.scene;
+   const gltf=await loader.parseAsync(buffer,'/models/');if(disposed){disposeObjects(gltf.scene);releaseResources();throw new Error('SCENE_DISPOSED');}
+   if(url==='/models/architecture.glb'&&window.__BAMBOO_DETAILS__){
+    houseSources=collectSources(gltf.parser);
+    bitmap=gltf.parser.textureLoader instanceof T.ImageBitmapLoader;
+   }
+   loadedGroups.push(gltf.scene);finish();return gltf.scene;
    }catch(error){finish(controller.signal.aborted?'cancelled':phaseStatus(error));throw error;}
   };
   hooks.onStage?.('waking');
@@ -160,6 +167,7 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
   await yieldConstruction();
   const environment=measurePhase('scene.environment-build',()=>addEnvironment(scene,renderer,mobile,time,night,dawn,dusk,weather),{mobile});cleanEnvironment=environment.dispose;
   const [house,bamboo,understory,foliage,porchBamboo,fuel,landscape]=await models;
+  const refine=prepareDetails({signal:controller.signal,owned:textureSet,bitmap,retryButton:hooks.onTextureRetry});
   const kitchenDetails=new T.Group();
   kitchenDetails.add(...landscape.children.filter(mesh=>mesh.name.startsWith('OldKitchen')));
   kitchenDetails.traverse(mesh=>{
@@ -455,6 +463,11 @@ export async function createScene(mount:HTMLDivElement,hooks:Hooks,signal?:Abort
     diagnostics.panorama=controls.active;diagnostics.yaw=controls.yaw;diagnostics.pitch=controls.pitch;diagnostics.fov=camera.fov;
    }
   };raf=requestAnimationFrame(tick);
+  const bindings=houseSources.size?bindTextures(houseDetail.root,houseSources):new Map();
+  houseSources.clear();
+  refine(bindings,()=>idleRendering.invalidate(),complete=>{
+   idleRendering.invalidate();frameReady.wait(complete);
+  });
   return {setDescription:label=>controls.setDescription(label),transition:viewTransition,afterNextFrame:(complete)=>{if(disposed)return()=>{};idleRendering.invalidate();return frameReady.wait(complete);},dispose:cleanup,setRenderSettings,setWeather:(value)=>weatherState.set(value),setPaused:(value:boolean)=>{if(paused!==value){idleRendering.invalidate();shadowUpdates.invalidate();}paused=value;},reset,setView,setPlace,setPanorama,setTimeOfDay:(value:TimeOfDay)=>{timeOfDay=value;}};
  }catch(error){finishConstruction?.(phaseStatus(error));cleanup();throw error;}
 }

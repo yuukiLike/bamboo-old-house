@@ -155,7 +155,14 @@ function readEntry() {
   };
 }
 
-async function visit(context, options, adapter, source, iteration, scenario) {
+export async function visit(
+  context,
+  options,
+  adapter,
+  source,
+  iteration,
+  scenario,
+) {
   const { target, timeout, mbps, latencyMs } = options;
   const page = await context.newPage();
   page.setDefaultTimeout(timeout);
@@ -216,6 +223,18 @@ async function visit(context, options, adapter, source, iteration, scenario) {
     });
     await ready.dispose();
     readyMs = await page.evaluate(() => performance.now());
+    // Keep the existing fade-in timing even on a slow or failed upgrade.
+    if (adapter.isDetailSettled) {
+      step = '高清贴图';
+      const settled = await page.waitForFunction(
+        adapter.isDetailSettled,
+        undefined,
+        {
+          polling: 100,
+        },
+      );
+      await settled.dispose();
+    }
   } catch (err) {
     // Playwright error messages may include request queries, DOM or credentials.
     const reason = err.message.includes('has been closed')
@@ -234,11 +253,15 @@ async function visit(context, options, adapter, source, iteration, scenario) {
       const raw = await page.evaluate(readEntry).catch(() => null);
       if (!raw) throw new Error('missing-snapshot');
       const referrer = raw.referrer ? new URL(raw.referrer).origin : null;
-      const snapshot = capture.attach({ ...raw, readyMs });
-      const metrics = summarizeEntry(snapshot, adapter.assets);
       const meta = adapter.readMetadata
         ? await page.evaluate(adapter.readMetadata)
         : {};
+      const snapshot = capture.attach({
+        ...raw,
+        readyMs,
+        textures: adapter.isDetailSettled && meta.textures,
+      });
+      const metrics = summarizeEntry(snapshot, adapter.assets);
       Object.assign(run, metrics, {
         build: meta.build,
         quality: meta.quality,
@@ -258,11 +281,18 @@ async function visit(context, options, adapter, source, iteration, scenario) {
           run.error = '来源、目标页面、导航类型或可见性不符合预期';
         else if (run.modelsMissing.length || run.duplicateModels.length)
           run.error = '必需模型缺失或重复请求';
-        else if (
-          !snapshot.networkCapture.available ||
-          snapshot.networkCapture.disconnected ||
-          snapshot.networkCapture.truncated ||
-          raw.controlsMs === null
+        else if (run.textureStatus && run.textureStatus !== 'original') {
+          if (run.textureStatus === 'degraded')
+            run.error = '高清贴图加载失败，画质降级';
+          else if (run.fullMs === null || !run.detailPacks || run.detailMissing)
+            run.error = '完整画质帧或高清包请求证据不完整';
+        }
+        if (
+          !run.error &&
+          (!snapshot.networkCapture.available ||
+            snapshot.networkCapture.disconnected ||
+            snapshot.networkCapture.truncated ||
+            raw.controlsMs === null)
         )
           run.error = '网络采集或控件就绪证据不完整';
       }
@@ -365,10 +395,14 @@ async function runNetwork(options) {
                 scenario,
               );
               report.runs.push(run);
+              const detail = run.textureStatus
+                ? ` · 画质 ${run.textureStatus} · 完整画质 ${run.fullMs === null ? '未知' : Math.round(run.fullMs) + ' ms'} · 高清 ${run.detailTransferBytes ?? '未知'} B · 模型合计 ${run.totalModelTransferBytes ?? '未知'} B · 重试 ${run.detailRetries} 次`
+                : '';
               console.log(
                 `#${i} ${scenario}`,
-                run.error ??
-                  `TTFB ${Math.round(run.ttfbMs)} ms · 模型 ${run.modelTransferBytes ?? '未知'} B · 控件 ${Math.round(run.controlsMs)} ms · 就绪 ${Math.round(run.readyMs)} ms`,
+                (run.error ??
+                  `TTFB ${Math.round(run.ttfbMs)} ms · 模型 ${run.modelTransferBytes ?? '未知'} B · 控件 ${Math.round(run.controlsMs)} ms · 就绪 ${Math.round(run.readyMs)} ms`) +
+                  detail,
               );
               await writeFile(
                 join(out, 'network.json'),

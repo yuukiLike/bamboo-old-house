@@ -22,6 +22,51 @@ await test('network report separates scenarios, excludes errors and keeps zero a
   );
   assert.match(html, /导航超时/);
   assert.doesNotMatch(html, /NaN|Infinity|undefined/);
+  assert.doesNotMatch(html, /<th scope="row">完整画质首帧/);
+});
+
+await test('full-quality results and transfers use successful rounds only and keep failures inspectable', () => {
+  const sample = {
+    scenario: 'link',
+    textureStatus: 'ready',
+    textureLoaded: 2,
+    textureTotal: 2,
+    textureFailed: 0,
+    detailPacks: 2,
+    detailMissing: 0,
+    detailRetries: 1,
+    modelTransferBytes: 1000,
+    detailTransferBytes: 2000,
+    totalModelTransferBytes: 3000,
+    fullMs: 1600,
+  };
+  const html = renderNetworkReport({
+    iterations: 2,
+    flow: 'link',
+    runs: [
+      sample,
+      {
+        ...sample,
+        error: '画质降级',
+        textureStatus: 'degraded',
+        textureFailed: 1,
+        fullMs: 9900,
+      },
+      {
+        ...sample,
+        scenario: 'revisit',
+        modelTransferBytes: 0,
+        detailTransferBytes: 0,
+        totalModelTransferBytes: 0,
+        fullMs: 520,
+      },
+    ],
+  });
+  assert.match(html, /完整画质首帧<\/th><td>1.60 s<\/td><td>520 ms<\/td>/);
+  assert.match(html, /基础模型传输量<\/th><td>1 kB<\/td><td>0 B<\/td>/);
+  assert.match(html, /高清包传输量<\/th><td>2 kB<\/td><td>0 B<\/td>/);
+  assert.match(html, /模型合计传输量<\/th><td>3 kB<\/td><td>0 B<\/td>/);
+  assert.match(html, /画质状态 degraded .*失败 1 .*重试 1 次/);
 });
 
 await test('network report escapes text, preserves wire evidence and scales each waterfall separately', () => {
